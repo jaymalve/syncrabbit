@@ -1,522 +1,222 @@
 # SyncRabbit Deployment Guide
 
-Split deployment across three platforms:
+This guide reflects the production contract:
 
-| Component | Platform | What it does |
+- Project WS URL: `wss://<project-id>.syncrabbit.live`
+- Control-plane admin origin: `https://api.syncrabbit.live/admin/...`
+
+## Topology
+
+| Component | Platform | Purpose |
 |---|---|---|
-| **Dashboard + API** (Next.js) | Vercel | User-facing dashboard, auth, project CRUD, pipeline management (replaces `packages/cloud` Express app with Next.js API routes) |
-| **syncrabbit-orchestrator** (Rust) | AWS Lightsail | Long-running CDC engine + WebSocket server |
-| **Database** | Supabase Cloud | PostgreSQL for syncrabbit's own data (users, sessions, projects) |
-
-## Multi-Repo Materialization
-
-The source tree includes a split helper that creates the deployment-oriented repositories:
-
-```bash
-chmod +x scripts/materialize-repos.sh
-./scripts/materialize-repos.sh
-```
-
-Details and options are documented in `docs/repo-topology.md`.
+| `dashboard` (Next.js) | Vercel | Auth, project CRUD, pipeline controls |
+| `infra` orchestrator (Rust) | AWS Lightsail | CDC pipelines + WS fanout |
+| Database | Supabase | Users/sessions/projects metadata |
 
 ---
 
-## Architecture Overview
+## 1) DNS (Vercel DNS + wildcard A)
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                                                                      │
-│  Vercel (Next.js)                                                    │
-│  ┌────────────────────────────────────────┐                          │
-│  │  Dashboard UI (React)                  │                          │
-│  │  /api/auth/*     → auth routes         │──── Prisma ────▶ Supabase Cloud
-│  │  /api/projects/* → project CRUD        │                  (PostgreSQL)
-│  │  /api/projects/:id/start → start CDC   │                          │
-│  └──────────────┬─────────────────────────┘                          │
-│                 │                                                     │
-│                 │  POST /admin/pipelines/{id}/start                   │
-│                 │  Header: x-admin-secret                             │
-│                 ▼                                                     │
-│  ┌────────────────────────────────────────┐                          │
-│  │  AWS Lightsail                         │                          │
-│  │                                        │                          │
-│  │  Nginx (:443/:80)                      │                          │
-│  │    ├── /ws/*  ──▶ orchestrator (:3001) │◀── wss:// ── Users' SDK  │
-│  │    └── /admin/* ──▶ orchestrator (:3003)│                         │
-│  │                                        │                          │
-│  │  syncrabbit-orchestrator (Rust binary)     │                          │
-│  │    ├── :3001 WebSocket server (public) │                          │
-│  │    └── :3003 Admin API (public, authed)│                          │
-│  └────────────────────────────────────────┘                          │
-│                                                                      │
-└──────────────────────────────────────────────────────────────────────┘
-```
+Create/retain these records:
+
+1. `A  *.syncrabbit.live` -> `<LIGHTSAIL_STATIC_IP>`
+2. `A  api.syncrabbit.live` -> `<LIGHTSAIL_STATIC_IP>`
+3. Explicit overrides (keep on Vercel app hosting):
+   - `app.syncrabbit.live`
+   - `docs.syncrabbit.live`
+
+Notes:
+- Explicit records override wildcard records.
+- `app` and `docs` must exist as explicit records so they do not resolve to orchestrator.
 
 ---
 
-## Part 1: Supabase Cloud Setup
+## 2) Lightsail Firewall
 
-### 1.1 Create a Supabase Project
+Open inbound ports:
 
-1. Go to [supabase.com](https://supabase.com) and create a new project
-2. Pick a region close to your Lightsail instance
-3. Save the **database password** — you'll need it
-
-### 1.2 Get Your Connection String
-
-Go to **Project Settings → Database → Connection string → URI** and copy it. It looks like:
-
-```
-postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres
-```
-
-Use the **Session mode** (port 5432) connection string for Prisma migrations, and **Transaction mode** (port 6543) for the app runtime if using connection pooling.
-
-### 1.3 Run Prisma Migrations
-
-From your local machine:
-
-```bash
-cd packages/cloud
-
-# Set the Supabase connection string
-export DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres"
-
-# Generate Prisma client
-npx prisma generate
-
-# Push schema to create tables (users, sessions, projects)
-npx prisma db push
-```
-
-Verify in Supabase Dashboard → **Table Editor** that `users`, `sessions`, and `projects` tables exist.
+- `22` (SSH, ideally restricted to your IP)
+- `80` (HTTP)
+- `443` (HTTPS)
 
 ---
 
-## Part 2: AWS Lightsail (syncrabbit-orchestrator only)
-
-Lightsail runs just the Rust orchestrator binary. No Node.js, no Docker, no database.
-
-### 2.1 Create a Lightsail Instance
-
-- **Plan:** 1 GB RAM is sufficient (no DB, no Node.js — just the Rust binary)
-  - Use 2 GB if you want to compile on the server; otherwise build locally and `scp` the binary
-- **OS:** Ubuntu 22.04 LTS
-- Attach a **static IP**
-
-### 2.2 SSH In & Install Dependencies
+## 3) Build and Run Orchestrator
 
 ```bash
-ssh -i your-key.pem ubuntu@<LIGHTSAIL_IP>
-
-# System packages
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y build-essential pkg-config libssl-dev git curl nginx
-
-# Rust
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+cd /home/ec2-user/syncrabbit/infra
 source ~/.cargo/env
-```
-
-If compiling on a 1 GB instance, add swap first:
-```bash
-sudo fallocate -l 2G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-```
-
-### 2.3 Clone & Build
-
-```bash
-git clone <YOUR_REPO_URL> ~/syncrabbit
-cd ~/syncrabbit
 cargo build --release -p syncrabbit-orchestrator
 ```
 
-Binary lands at `~/syncrabbit/target/release/syncrabbit-orchestrator`.
+Generate secrets:
 
-**Alternative: Build locally and upload**
 ```bash
-# On your local machine (if Linux x86_64 target matches Lightsail)
-cargo build --release -p syncrabbit-orchestrator
-scp -i your-key.pem target/release/syncrabbit-orchestrator ubuntu@<LIGHTSAIL_IP>:~/syncrabbit-orchestrator
+echo "SYNCRABBIT_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+echo "ADMIN_SECRET=$(openssl rand -hex 32)"
 ```
 
-### 2.4 Generate Secrets
+Create systemd service:
 
 ```bash
-# AES-256-GCM encryption key (shared between Vercel app + orchestrator)
-ENCRYPTION_KEY=$(openssl rand -base64 32)
-echo "SYNCRABBIT_ENCRYPTION_KEY=$ENCRYPTION_KEY"
-
-# Admin secret (Vercel API routes → orchestrator auth)
-ADMIN_SECRET=$(openssl rand -hex 32)
-echo "ADMIN_SECRET=$ADMIN_SECRET"
-```
-
-**Save both values** — you'll need them for both Lightsail and Vercel.
-
-### 2.5 Create Systemd Service
-
-```bash
-sudo tee /etc/systemd/system/syncrabbit-orchestrator.service > /dev/null <<'EOF'
+sudo tee /etc/systemd/system/syncrabbit-orchestrator.service > /dev/null <<'UNIT'
 [Unit]
 Description=SyncRabbit Orchestrator (CDC + WebSocket)
 After=network.target
 
 [Service]
 Type=simple
-User=ubuntu
+User=ec2-user
+WorkingDirectory=/home/ec2-user/syncrabbit/infra
 Environment=ADMIN_SECRET=<ADMIN_SECRET>
 Environment=SYNCRABBIT_ENCRYPTION_KEY=<ENCRYPTION_KEY>
-Environment=BASE_DOMAIN=localhost
+Environment=BASE_DOMAIN=syncrabbit.live
 Environment=WS_LISTEN=0.0.0.0:3001
-Environment=ADMIN_LISTEN=0.0.0.0:3003
+Environment=ADMIN_LISTEN=127.0.0.1:3003
 Environment=RUST_LOG=syncrabbit_orchestrator=info,syncrabbit_engine=info,syncrabbit_postgres=info
-ExecStart=/home/ubuntu/syncrabbit/target/release/syncrabbit-orchestrator
+ExecStart=/home/ec2-user/syncrabbit/infra/target/release/syncrabbit-orchestrator
 Restart=always
 RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
-EOF
+UNIT
 ```
 
-Replace `<ADMIN_SECRET>` and `<ENCRYPTION_KEY>` with your actual values.
-
-> **Note:** `ADMIN_LISTEN` is set to `0.0.0.0:3003` (not `127.0.0.1`) because Vercel's serverless functions need to reach it over the internet. It's protected by the `x-admin-secret` header.
+Reload and start:
 
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable syncrabbit-orchestrator
-sudo systemctl start syncrabbit-orchestrator
-```
-
-Verify:
-```bash
-sudo systemctl status syncrabbit-orchestrator
-curl http://localhost:3001/health    # → "ok"
-curl -H "x-admin-secret: <ADMIN_SECRET>" http://localhost:3003/admin/health
-# → {"status":"ok","pipeline_count":0}
-```
-
-### 2.6 Set Up Nginx
-
-```bash
-sudo tee /etc/nginx/sites-available/syncrabbit > /dev/null <<'NGINX'
-server {
-    listen 80;
-    server_name <LIGHTSAIL_IP>;
-
-    # WebSocket endpoint (path-based: /ws/<project_id>)
-    location /ws/ {
-        proxy_pass http://127.0.0.1:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_read_timeout 86400;
-        proxy_send_timeout 86400;
-    }
-
-    # Admin API (called by Vercel API routes)
-    location /admin/ {
-        proxy_pass http://127.0.0.1:3003;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-
-    # Health check
-    location = /health {
-        proxy_pass http://127.0.0.1:3001;
-    }
-}
-NGINX
-```
-
-Replace `<LIGHTSAIL_IP>` with your actual IP.
-
-```bash
-sudo ln -sf /etc/nginx/sites-available/syncrabbit /etc/nginx/sites-enabled/
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl restart nginx
-```
-
-### 2.7 Lightsail Firewall
-
-In **Lightsail Console → Networking → IPv4 Firewall**, open:
-
-| Rule | Port | Notes |
-|---|---|---|
-| SSH | 22 | Already open |
-| HTTP | 80 | Nginx (WebSocket + Admin API) |
-| HTTPS | 443 | For later when you add SSL |
-
----
-
-## Part 3: Vercel (Next.js Dashboard + API)
-
-You'll convert the `packages/cloud` Express API into Next.js API routes and add a dashboard UI.
-
-### 3.1 Project Structure
-
-Create a new Next.js app (or add to an existing one):
-
-```
-apps/dashboard/              (or wherever your Next.js app lives)
-├── src/
-│   ├── app/
-│   │   ├── page.tsx                    # Dashboard UI
-│   │   ├── api/
-│   │   │   ├── auth/
-│   │   │   │   ├── register/route.ts   # POST /api/auth/register
-│   │   │   │   └── login/route.ts      # POST /api/auth/login
-│   │   │   └── projects/
-│   │   │       ├── route.ts            # GET, POST /api/projects
-│   │   │       └── [id]/
-│   │   │           ├── route.ts        # GET, DELETE /api/projects/:id
-│   │   │           ├── init/route.ts   # POST /api/projects/:id/init
-│   │   │           ├── start/route.ts  # POST /api/projects/:id/start
-│   │   │           ├── stop/route.ts   # POST /api/projects/:id/stop
-│   │   │           └── status/route.ts # GET /api/projects/:id/status
-│   ├── lib/
-│   │   ├── db.ts                       # Prisma client (reuse from packages/cloud/src/db.ts)
-│   │   ├── crypto.ts                   # Reuse from packages/cloud/src/crypto.ts
-│   │   ├── pipeline.ts                 # Reuse from packages/cloud/src/pipeline.ts
-│   │   └── auth.ts                     # Reuse from packages/cloud/src/middleware/auth.ts
-├── prisma/
-│   └── schema.prisma                   # Same schema as packages/cloud/prisma/schema.prisma
-└── package.json
-```
-
-### 3.2 Key Change: pipeline.ts
-
-The `ORCHESTRATOR_URL` now points to your Lightsail public IP instead of localhost:
-
-```typescript
-// lib/pipeline.ts
-const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL!;
-// e.g. "http://<LIGHTSAIL_IP>" or "https://orchestrator.yourdomain.com"
-
-const ADMIN_SECRET = process.env.ADMIN_SECRET!;
-```
-
-The rest of the logic (`startPipeline`, `stopPipeline`, `isPipelineRunning`) stays identical — it just calls the orchestrator's admin API over the internet instead of localhost.
-
-### 3.3 Vercel Environment Variables
-
-In **Vercel Dashboard → Project Settings → Environment Variables**, add:
-
-| Variable | Value |
-|---|---|
-| `DATABASE_URL` | `postgresql://postgres.[REF]:[PASS]@aws-0-[REGION].pooler.supabase.com:6543/postgres` |
-| `SYNCRABBIT_ENCRYPTION_KEY` | Same base64 key from Step 2.4 |
-| `ADMIN_SECRET` | Same secret from Step 2.4 |
-| `ORCHESTRATOR_URL` | `http://<LIGHTSAIL_IP>` (or `https://` once you add SSL) |
-
-### 3.4 Deploy
-
-```bash
-# From your Next.js app directory
-vercel deploy --prod
-```
-
-Or connect the repo to Vercel for automatic deploys on push.
-
----
-
-## Part 4: Verify End-to-End
-
-### Register a user
-```bash
-curl -X POST https://<YOUR_VERCEL_URL>/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"testpassword123"}'
-# → {"user_id":"...","token":"..."}
-```
-
-### Create a project
-```bash
-curl -X POST https://<YOUR_VERCEL_URL>/api/projects \
-  -H "Authorization: Bearer <TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"my-app","database_url":"postgres://user:pass@their-db:5432/db"}'
-# → {"project_id":"abc1234567","url":"ws://<LIGHTSAIL_IP>/ws/abc1234567"}
-```
-
-### Init the user's database
-```bash
-curl -X POST https://<YOUR_VERCEL_URL>/api/projects/abc1234567/init \
-  -H "Authorization: Bearer <TOKEN>"
-# → {"ok":true,"checks":[...]}
-```
-
-### Start the CDC pipeline
-```bash
-curl -X POST https://<YOUR_VERCEL_URL>/api/projects/abc1234567/start \
-  -H "Authorization: Bearer <TOKEN>"
-# → {"ok":true}
-```
-
-### Connect with the SDK
-```typescript
-import { SyncRabbitProvider } from "@syncrabbit/react";
-
-// Path-based routing (no domain yet)
-<SyncRabbitProvider url="ws://<LIGHTSAIL_IP>/ws/abc1234567">
-  <App />
-</SyncRabbitProvider>
-```
-
----
-
-## Part 5: Adding a Domain
-
-When you have a domain (e.g. `syncrabbit.io`):
-
-### 5.1 DNS Records
-
-```
-syncrabbit.io         →  CNAME  →  cname.vercel-dns.com  (Vercel)
-api.syncrabbit.io     →  CNAME  →  cname.vercel-dns.com  (Vercel, if same app)
-ws.syncrabbit.io      →  A      →  <LIGHTSAIL_IP>        (WebSocket server)
-*.ws.syncrabbit.io    →  A      →  <LIGHTSAIL_IP>        (per-project subdomains)
-```
-
-Or simpler — use a single subdomain for all WebSocket traffic:
-```
-ws.syncrabbit.io      →  A  →  <LIGHTSAIL_IP>
-```
-
-### 5.2 Update Lightsail Nginx
-
-```nginx
-server {
-    listen 80;
-    server_name ws.syncrabbit.io;
-
-    # WebSocket (path-based: /ws/<project_id>)
-    location /ws/ {
-        proxy_pass http://127.0.0.1:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_read_timeout 86400;
-        proxy_send_timeout 86400;
-    }
-
-    # Admin API (called by Vercel)
-    location /admin/ {
-        proxy_pass http://127.0.0.1:3003;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location = /health {
-        proxy_pass http://127.0.0.1:3001;
-    }
-}
-```
-
-### 5.3 SSL on Lightsail
-
-```bash
-sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d ws.syncrabbit.io
-```
-
-### 5.4 Update Vercel Environment Variables
-
-```
-ORCHESTRATOR_URL=https://ws.syncrabbit.io
-```
-
-### 5.5 SDK Connection
-
-```typescript
-<SyncRabbitProvider url="wss://ws.syncrabbit.io/ws/abc1234567">
-  <App />
-</SyncRabbitProvider>
-```
-
----
-
-## Environment Variables Reference
-
-### Lightsail (syncrabbit-orchestrator)
-
-| Variable | Default | Description |
-|---|---|---|
-| `ADMIN_SECRET` | (required) | Shared secret for Vercel → orchestrator auth |
-| `SYNCRABBIT_ENCRYPTION_KEY` | (required) | Base64 32-byte AES-256-GCM key |
-| `BASE_DOMAIN` | `syncrabbit.io` | Domain for subdomain-based routing (used if doing wildcard subdomains) |
-| `WS_LISTEN` | `0.0.0.0:3001` | WebSocket server bind address |
-| `ADMIN_LISTEN` | `0.0.0.0:3003` | Admin API bind address |
-| `RUST_LOG` | (info) | Log level filter |
-
-### Vercel (Next.js)
-
-| Variable | Value |
-|---|---|
-| `DATABASE_URL` | Supabase Postgres connection string |
-| `SYNCRABBIT_ENCRYPTION_KEY` | Same key as orchestrator |
-| `ADMIN_SECRET` | Same secret as orchestrator |
-| `ORCHESTRATOR_URL` | `https://ws.syncrabbit.io` or `http://<LIGHTSAIL_IP>` |
-
----
-
-## Updating / Redeploying
-
-### Orchestrator (Lightsail)
-```bash
-cd ~/syncrabbit && git pull
-cargo build --release -p syncrabbit-orchestrator
 sudo systemctl restart syncrabbit-orchestrator
+sudo systemctl status syncrabbit-orchestrator --no-pager -l
 ```
 
-### Dashboard + API (Vercel)
-Automatic on `git push` if connected to Vercel. Otherwise:
-```bash
-vercel deploy --prod
-```
+Health checks:
 
-### Database migrations
 ```bash
-cd packages/cloud   # or wherever your prisma schema lives
-npx prisma db push  # or npx prisma migrate deploy
+curl http://127.0.0.1:3001/health
+curl -H "x-admin-secret: <ADMIN_SECRET>" http://127.0.0.1:3003/admin/health
 ```
 
 ---
 
-## Monitoring & Logs
+## 4) Reverse Proxy + TLS (Caddy, on-demand certs)
 
-### Lightsail
+This DNS model keeps records in Vercel, so wildcard DNS-01 is not assumed.
+Use controlled on-demand TLS issuance for `*.syncrabbit.live`.
+
+### 4.1 Install Caddy
+
+```bash
+sudo dnf install -y dnf-plugins-core
+sudo dnf copr enable -y @caddy/caddy
+sudo dnf install -y caddy
+```
+
+### 4.2 Caddyfile
+
+```bash
+sudo tee /etc/caddy/Caddyfile > /dev/null <<'CADDY'
+{
+    on_demand_tls {
+        # Only allow certificates for subdomains under syncrabbit.live
+        ask http://127.0.0.1:9123/allow-cert
+    }
+}
+
+api.syncrabbit.live {
+    reverse_proxy /admin/* 127.0.0.1:3003
+    reverse_proxy /health 127.0.0.1:3001
+}
+
+*.syncrabbit.live {
+    tls {
+        on_demand
+    }
+    reverse_proxy 127.0.0.1:3001
+}
+CADDY
+```
+
+Important:
+- The `ask` endpoint must only approve names matching `*.syncrabbit.live` and reject all others.
+- Without `ask`, on-demand issuance is unsafe.
+
+### 4.3 Validate and run
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl daemon-reload
+sudo systemctl enable caddy
+sudo systemctl restart caddy
+sudo systemctl status caddy --no-pager -l
+```
+
+External checks:
+
+```bash
+curl https://api.syncrabbit.live/health
+curl -H "x-admin-secret: <ADMIN_SECRET>" https://api.syncrabbit.live/admin/health
+```
+
+---
+
+## 5) Vercel Environment Variables (`dashboard`)
+
+Set:
+
+- `ORCHESTRATOR_URL=https://api.syncrabbit.live`
+- `BASE_DOMAIN=syncrabbit.live`
+- `ADMIN_SECRET=<same as orchestrator>`
+- `SYNCRABBIT_ENCRYPTION_KEY=<same as orchestrator>`
+- `DATABASE_URL=<supabase url>`
+
+Redeploy dashboard after env updates.
+
+---
+
+## 6) URL Contract Verification
+
+Create a project via dashboard/API and verify:
+
+- Returned URL shape is exactly `wss://<project-id>.syncrabbit.live`
+
+Then test connection from SDK:
+
+```ts
+<SyncRabbitProvider url="wss://<project-id>.syncrabbit.live">
+  <App />
+</SyncRabbitProvider>
+```
+
+---
+
+## 7) Operational Checks
+
+1. Admin auth
+- `POST https://api.syncrabbit.live/admin/pipelines/{id}/start` succeeds with valid secret
+- same request fails with missing/invalid secret
+
+2. WS routing
+- `wss://project-a.syncrabbit.live` only receives project A events
+- `api.syncrabbit.live`, `www.syncrabbit.live`, `app.syncrabbit.live`, and `docs.syncrabbit.live` are rejected as project IDs
+- bare `syncrabbit.live` is rejected as a project host
+
+3. Service logs
+
 ```bash
 sudo journalctl -u syncrabbit-orchestrator -f
-curl -H "x-admin-secret: <SECRET>" http://localhost:3003/admin/health
+sudo journalctl -u caddy -f
 ```
 
-### Vercel
-Check **Vercel Dashboard → Deployments → Function Logs**
-
-### Supabase
-Check **Supabase Dashboard → Logs**
+4. TLS monitoring
+- Monitor Caddy logs for issuance failures/rate limits for first 24-48h.
+- If issuance pressure appears, migrate to DNS-01 wildcard cert strategy.
 
 ---
 
-## Troubleshooting
+## Notes
 
-| Issue | Fix |
-|---|---|
-| Vercel API routes can't reach orchestrator | Check Lightsail firewall has port 80/443 open, and `ORCHESTRATOR_URL` env var is correct |
-| `cargo build` runs out of memory | Add swap, or build locally and `scp` the binary |
-| Orchestrator can't decrypt DB URLs | Ensure `SYNCRABBIT_ENCRYPTION_KEY` is identical on both Vercel and Lightsail |
-| WebSocket connects but no CDC events | Check user's Postgres has `wal_level=logical` and pipeline was started |
-| Prisma migrate fails | Verify `DATABASE_URL` points to Supabase (use port 5432 Session mode for migrations) |
-| Admin API returns 401 | Ensure `ADMIN_SECRET` matches between Vercel env vars and Lightsail systemd service |
+- Path-style production URLs (`.../ws/<project-id>`) are deprecated.
+- Local development path routing (`/ws/<project-id>`) remains available for local testing.

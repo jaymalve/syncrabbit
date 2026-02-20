@@ -7,15 +7,15 @@ pub struct Config {
     #[arg(long, default_value = "0.0.0.0:3001", env = "WS_LISTEN")]
     pub ws_listen: String,
 
-    /// Address for the admin HTTP API (internal, called by Express)
+    /// Address for the admin HTTP API (called by dashboard/control-plane)
     #[arg(long, default_value = "127.0.0.1:3003", env = "ADMIN_LISTEN")]
     pub admin_listen: String,
 
     /// Base domain for extracting project IDs from Host header
-    #[arg(long, default_value = "syncrabbit.io", env = "BASE_DOMAIN")]
+    #[arg(long, default_value = "syncrabbit.live", env = "BASE_DOMAIN")]
     pub base_domain: String,
 
-    /// Shared admin secret for authenticating Express -> Orchestrator calls
+    /// Shared admin secret for authenticating dashboard -> orchestrator calls
     #[arg(long, env = "ADMIN_SECRET")]
     pub admin_secret: String,
 

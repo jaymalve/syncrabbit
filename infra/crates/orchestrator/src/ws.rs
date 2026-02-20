@@ -19,8 +19,9 @@ pub struct WsState {
 
 pub fn build_ws_router(state: Arc<WsState>) -> Router {
     Router::new()
-        // Production: project ID from subdomain
-        .route("/ws", get(ws_handler_subdomain))
+        // Production: project ID from subdomain at root URL
+        // Example: wss://<project-id>.syncrabbit.live
+        .route("/", get(ws_handler_subdomain))
         // Local/dev: project ID from path (ws://localhost:3001/ws/abc123)
         .route("/ws/{project_id}", get(ws_handler_path))
         .route("/health", get(health))
@@ -75,9 +76,9 @@ async fn health() -> &'static str {
 }
 
 /// Extract project ID from subdomain.
-/// "abc123.syncrabbit.io" -> Some("abc123")
-/// "api.syncrabbit.io" -> None (reserved)
-/// "syncrabbit.io" -> None
+/// "abc123.syncrabbit.live" -> Some("abc123")
+/// "api.syncrabbit.live" -> None (reserved)
+/// "syncrabbit.live" -> None
 fn extract_project_id(host: &str, base_domain: &str) -> Option<String> {
     let host_without_port = host.split(':').next().unwrap_or(host);
     let suffix = format!(".{}", base_domain);
@@ -85,8 +86,60 @@ fn extract_project_id(host: &str, base_domain: &str) -> Option<String> {
         return None;
     }
     let subdomain = &host_without_port[..host_without_port.len() - suffix.len()];
-    if subdomain.is_empty() || subdomain == "api" || subdomain == "www" {
+    // Enforce exactly one label: <project-id>.<base_domain>
+    if subdomain.contains('.')
+        || subdomain.is_empty()
+        || subdomain == "api"
+        || subdomain == "www"
+        || subdomain == "app"
+        || subdomain == "docs"
+    {
         return None;
     }
     Some(subdomain.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extract_project_id;
+
+    #[test]
+    fn extracts_project_id_from_host() {
+        assert_eq!(
+            extract_project_id("abc123.syncrabbit.live", "syncrabbit.live"),
+            Some("abc123".to_string())
+        );
+    }
+
+    #[test]
+    fn rejects_reserved_subdomains() {
+        assert_eq!(
+            extract_project_id("api.syncrabbit.live", "syncrabbit.live"),
+            None
+        );
+        assert_eq!(
+            extract_project_id("www.syncrabbit.live", "syncrabbit.live"),
+            None
+        );
+        assert_eq!(
+            extract_project_id("app.syncrabbit.live", "syncrabbit.live"),
+            None
+        );
+        assert_eq!(
+            extract_project_id("docs.syncrabbit.live", "syncrabbit.live"),
+            None
+        );
+    }
+
+    #[test]
+    fn rejects_root_host_and_multi_label_subdomain() {
+        assert_eq!(
+            extract_project_id("syncrabbit.live", "syncrabbit.live"),
+            None
+        );
+        assert_eq!(
+            extract_project_id("a.b.syncrabbit.live", "syncrabbit.live"),
+            None
+        );
+    }
 }

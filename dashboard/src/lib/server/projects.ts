@@ -9,7 +9,7 @@ export type ProjectCheck = {
 };
 
 export function getBaseDomain(): string {
-  return process.env.BASE_DOMAIN || "syncrabbit.io";
+  return process.env.BASE_DOMAIN || "syncrabbit.live";
 }
 
 export function projectUrl(projectId: string): string {

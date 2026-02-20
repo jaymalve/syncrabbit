@@ -30,3 +30,4 @@ taglines.md
 **/.env.production.local
 test-utils
 **/.TAG
+**/*.pem

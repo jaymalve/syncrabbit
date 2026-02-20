@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { resolveRequestUser } from "./auth";
+import { resolveRequestUserWithReason } from "./auth";
 
 export const nodeRuntime = "nodejs";
 
@@ -18,16 +18,20 @@ export async function requireRequestUser(req: NextRequest): Promise<
   | { ok: false; response: NextResponse }
 > {
   void req;
-  const auth = await resolveRequestUser();
-  if (!auth) {
+  const auth = await resolveRequestUserWithReason();
+  if (!auth.ok) {
+    const payload: { error: string; detail?: string } = {
+      error: "Missing or invalid authentication",
+    };
+    if (process.env.NODE_ENV !== "production") {
+      payload.detail = auth.reason;
+    }
+
     return {
       ok: false,
-      response: NextResponse.json(
-        { error: "Missing or invalid authentication" },
-        { status: 401 }
-      ),
+      response: NextResponse.json(payload, { status: 401 }),
     };
   }
 
-  return { ok: true, userId: auth.userId };
+  return { ok: true, userId: auth.auth.userId };
 }

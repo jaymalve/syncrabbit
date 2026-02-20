@@ -6,18 +6,28 @@ export type AuthResult = {
   mode: "clerk";
 };
 
+export type AuthFailureReason =
+  | "clerk_not_configured"
+  | "missing_clerk_session"
+  | "user_sync_failed";
+
 function isClerkConfigured(): boolean {
   return Boolean(process.env.CLERK_SECRET_KEY);
 }
 
-export async function resolveRequestUser(): Promise<AuthResult | null> {
+export async function resolveRequestUserWithReason(): Promise<
+  | { ok: true; auth: AuthResult }
+  | { ok: false; reason: AuthFailureReason }
+> {
   if (!isClerkConfigured()) {
-    return null;
+    return { ok: false, reason: "clerk_not_configured" };
   }
 
   try {
     const { userId: clerkUserId } = await clerkAuth();
-    if (!clerkUserId) return null;
+    if (!clerkUserId) {
+      return { ok: false, reason: "missing_clerk_session" };
+    }
 
     const user = await currentUser();
     const primaryEmail = user?.emailAddresses.find(
@@ -29,8 +39,17 @@ export async function resolveRequestUser(): Promise<AuthResult | null> {
       primaryEmail ?? `${clerkUserId}@clerk.local`
     );
 
-    return { userId: appUser.id, mode: "clerk" };
-  } catch {
+    return { ok: true, auth: { userId: appUser.id, mode: "clerk" } };
+  } catch (error) {
+    console.error("[auth] failed to sync Clerk user into app database", error);
+    return { ok: false, reason: "user_sync_failed" };
+  }
+}
+
+export async function resolveRequestUser(): Promise<AuthResult | null> {
+  const result = await resolveRequestUserWithReason();
+  if (!result.ok) {
     return null;
   }
+  return result.auth;
 }
