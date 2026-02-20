@@ -1,0 +1,153 @@
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+
+use crate::crypto::Decryptor;
+use crate::pipeline_manager::PipelineManager;
+
+pub struct AdminState {
+    pub pipeline_manager: Arc<PipelineManager>,
+    pub decryptor: Arc<Decryptor>,
+    pub admin_secret: String,
+}
+
+#[derive(Deserialize)]
+pub struct StartPipelineRequest {
+    pub database_url_encrypted: String,
+    pub slot_name: String,
+    pub publication_name: String,
+}
+
+fn check_admin_auth(headers: &HeaderMap, expected: &str) -> Result<(), StatusCode> {
+    let provided = headers
+        .get("x-admin-secret")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if provided != expected {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    Ok(())
+}
+
+pub fn build_admin_router(state: Arc<AdminState>) -> Router {
+    Router::new()
+        .route("/admin/pipelines/{id}/start", post(start_pipeline))
+        .route("/admin/pipelines/{id}/stop", post(stop_pipeline))
+        .route("/admin/pipelines/{id}/status", get(pipeline_status))
+        .route("/admin/pipelines/{id}/usage", get(pipeline_usage))
+        .route("/admin/health", get(health))
+        .with_state(state)
+}
+
+async fn start_pipeline(
+    headers: HeaderMap,
+    State(state): State<Arc<AdminState>>,
+    Path(project_id): Path<String>,
+    Json(body): Json<StartPipelineRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    check_admin_auth(&headers, &state.admin_secret)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+
+    let database_url = state
+        .decryptor
+        .decrypt(&body.database_url_encrypted)
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("decryption failed: {}", e),
+            )
+        })?;
+
+    state
+        .pipeline_manager
+        .start_pipeline(
+            project_id,
+            database_url,
+            body.slot_name,
+            body.publication_name,
+        )
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("start failed: {}", e),
+            )
+        })?;
+
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+async fn stop_pipeline(
+    headers: HeaderMap,
+    State(state): State<Arc<AdminState>>,
+    Path(project_id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    check_admin_auth(&headers, &state.admin_secret)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+
+    let stopped = state.pipeline_manager.stop_pipeline(&project_id).await;
+    Ok(Json(serde_json::json!({ "ok": true, "was_running": stopped })))
+}
+
+async fn pipeline_status(
+    headers: HeaderMap,
+    State(state): State<Arc<AdminState>>,
+    Path(project_id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    check_admin_auth(&headers, &state.admin_secret)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+
+    let active = state.pipeline_manager.is_running(&project_id);
+    let subscription_count = state
+        .pipeline_manager
+        .get_pipeline(&project_id)
+        .map(|p| p.subscription_count())
+        .unwrap_or(0);
+
+    Ok(Json(serde_json::json!({
+        "active": active,
+        "subscription_count": subscription_count,
+    })))
+}
+
+async fn pipeline_usage(
+    headers: HeaderMap,
+    State(state): State<Arc<AdminState>>,
+    Path(project_id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    check_admin_auth(&headers, &state.admin_secret)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+
+    let Some(pipeline) = state.pipeline_manager.get_pipeline(&project_id) else {
+        return Ok(Json(serde_json::json!({
+            "active": false,
+            "window_label": "month_to_date",
+        })));
+    };
+
+    let usage = pipeline.usage_snapshot();
+    Ok(Json(serde_json::json!({
+        "active": true,
+        "outbound_deliveries_mtd": usage.outbound_deliveries_mtd,
+        "egress_bytes_mtd": usage.egress_bytes_mtd,
+        "egress_gb_mtd": (usage.egress_bytes_mtd as f64) / 1_000_000_000.0,
+        "peak_concurrent_subscriptions_mtd": usage.peak_concurrent_subscriptions_mtd,
+        "current_concurrent_subscriptions": usage.current_concurrent_subscriptions,
+        "window_start_utc": usage.window_start_utc.to_rfc3339(),
+        "window_label": "month_to_date",
+        "updated_at": usage.last_updated_at.to_rfc3339(),
+    })))
+}
+
+async fn health(
+    State(state): State<Arc<AdminState>>,
+) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "status": "ok",
+        "pipeline_count": state.pipeline_manager.pipeline_count(),
+    }))
+}

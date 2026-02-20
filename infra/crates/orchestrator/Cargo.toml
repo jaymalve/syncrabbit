@@ -1,0 +1,23 @@
+[package]
+name = "syncrabbit-orchestrator"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+syncrabbit-core = { path = "../core" }
+syncrabbit-engine = { path = "../engine" }
+syncrabbit-postgres = { path = "../adapters/postgres" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+dashmap = { workspace = true }
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+clap = { version = "4", features = ["derive", "env"] }
+futures-util = "0.3"
+aes-gcm = "0.10"
+base64 = "0.22"

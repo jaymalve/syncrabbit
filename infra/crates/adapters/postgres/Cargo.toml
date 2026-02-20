@@ -1,0 +1,23 @@
+[package]
+name = "syncrabbit-postgres"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+syncrabbit-core = { path = "../../core" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+bytes = { workspace = true }
+tracing = { workspace = true }
+dashmap = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+tokio-postgres = { version = "0.7", features = ["with-serde_json-1", "with-chrono-0_4", "with-uuid-1"] }
+postgres-protocol = "0.6"
+postgres-types = "0.2"
+byteorder = "1.5"
+async-trait = { workspace = true }
+futures-util = "0.3"
+pin-project-lite = "0.2"
