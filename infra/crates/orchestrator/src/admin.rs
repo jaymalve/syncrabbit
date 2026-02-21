@@ -13,6 +13,7 @@ pub struct AdminState {
     pub pipeline_manager: Arc<PipelineManager>,
     pub decryptor: Arc<Decryptor>,
     pub admin_secret: String,
+    pub base_domain: String,
 }
 
 #[derive(Deserialize)]
@@ -35,12 +36,49 @@ fn check_admin_auth(headers: &HeaderMap, expected: &str) -> Result<(), StatusCod
 
 pub fn build_admin_router(state: Arc<AdminState>) -> Router {
     Router::new()
+        .route("/allow-cert", get(allow_cert))
         .route("/admin/pipelines/{id}/start", post(start_pipeline))
         .route("/admin/pipelines/{id}/stop", post(stop_pipeline))
         .route("/admin/pipelines/{id}/status", get(pipeline_status))
         .route("/admin/pipelines/{id}/usage", get(pipeline_usage))
         .route("/admin/health", get(health))
         .with_state(state)
+}
+
+#[derive(Deserialize)]
+struct AllowCertQuery {
+    domain: Option<String>,
+}
+
+async fn allow_cert(
+    State(state): State<Arc<AdminState>>,
+    axum::extract::Query(query): axum::extract::Query<AllowCertQuery>,
+) -> StatusCode {
+    let Some(domain) = query.domain else {
+        return StatusCode::BAD_REQUEST;
+    };
+
+    if is_allowed_project_domain(&domain, &state.base_domain) {
+        StatusCode::OK
+    } else {
+        StatusCode::FORBIDDEN
+    }
+}
+
+fn is_allowed_project_domain(domain: &str, base_domain: &str) -> bool {
+    let domain = domain.trim().to_ascii_lowercase();
+    let host = domain.split(':').next().unwrap_or(&domain);
+    let suffix = format!(".{}", base_domain.trim().to_ascii_lowercase());
+    if !host.ends_with(&suffix) {
+        return false;
+    }
+
+    let subdomain = &host[..host.len() - suffix.len()];
+    if subdomain.is_empty() || subdomain.contains('.') {
+        return false;
+    }
+
+    !matches!(subdomain, "api" | "www" | "app" | "docs")
 }
 
 async fn start_pipeline(
@@ -150,4 +188,26 @@ async fn health(
         "status": "ok",
         "pipeline_count": state.pipeline_manager.pipeline_count(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_project_domain;
+
+    #[test]
+    fn allow_valid_project_domain() {
+        assert!(is_allowed_project_domain(
+            "d6a24296ab.syncrabbit.live",
+            "syncrabbit.live"
+        ));
+    }
+
+    #[test]
+    fn reject_reserved_or_invalid_domains() {
+        assert!(!is_allowed_project_domain("api.syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_project_domain("www.syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_project_domain("syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_project_domain("a.b.syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_project_domain("evil.com", "syncrabbit.live"));
+    }
 }

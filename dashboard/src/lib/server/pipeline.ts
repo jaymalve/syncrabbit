@@ -23,13 +23,63 @@ function adminHeaders(json = false): Record<string, string> {
   return headers;
 }
 
+function explainFetchError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const maybeCause =
+    error && typeof error === "object" && "cause" in error
+      ? (error as { cause?: unknown }).cause
+      : undefined;
+
+  let causeDetail = "";
+  if (maybeCause instanceof Error) {
+    const code =
+      maybeCause && typeof maybeCause === "object" && "code" in maybeCause
+        ? String((maybeCause as { code?: unknown }).code ?? "")
+        : "";
+    const reason =
+      maybeCause && typeof maybeCause === "object" && "reason" in maybeCause
+        ? String((maybeCause as { reason?: unknown }).reason ?? "")
+        : "";
+    const parts = [maybeCause.message, code, reason].filter(Boolean);
+    if (parts.length > 0) {
+      causeDetail = ` (cause: ${parts.join(" | ")})`;
+    }
+  } else if (maybeCause) {
+    causeDetail = ` (cause: ${String(maybeCause)})`;
+  }
+
+  const localFallback = "http://127.0.0.1:3003";
+  const usingFallback = ORCHESTRATOR_URL === localFallback;
+
+  if (usingFallback && process.env.NODE_ENV === "production") {
+    return `Unable to reach orchestrator at ${ORCHESTRATOR_URL}. ORCHESTRATOR_URL is not set, so production is using the local fallback (${localFallback}), which is usually unreachable from deployed dashboard instances.`;
+  }
+
+  return `Unable to reach orchestrator at ${ORCHESTRATOR_URL}: ${message}${causeDetail}`;
+}
+
+async function orchestratorFetch(
+  path: string,
+  init?: RequestInit
+): Promise<Response> {
+  if (!ADMIN_SECRET) {
+    throw new Error("ADMIN_SECRET is not configured for dashboard server runtime");
+  }
+
+  try {
+    return await fetch(`${ORCHESTRATOR_URL}${path}`, init);
+  } catch (error) {
+    throw new Error(explainFetchError(error));
+  }
+}
+
 export async function startPipeline(
   projectId: string,
   databaseUrlEncrypted: string,
   slotName: string,
   publicationName: string
 ): Promise<void> {
-  const res = await fetch(`${ORCHESTRATOR_URL}/admin/pipelines/${projectId}/start`, {
+  const res = await orchestratorFetch(`/admin/pipelines/${projectId}/start`, {
     method: "POST",
     headers: adminHeaders(true),
     body: JSON.stringify({
@@ -46,7 +96,7 @@ export async function startPipeline(
 }
 
 export async function stopPipeline(projectId: string): Promise<void> {
-  const res = await fetch(`${ORCHESTRATOR_URL}/admin/pipelines/${projectId}/stop`, {
+  const res = await orchestratorFetch(`/admin/pipelines/${projectId}/stop`, {
     method: "POST",
     headers: adminHeaders(),
   });
@@ -59,7 +109,7 @@ export async function stopPipeline(projectId: string): Promise<void> {
 
 export async function isPipelineRunning(projectId: string): Promise<boolean> {
   try {
-    const res = await fetch(`${ORCHESTRATOR_URL}/admin/pipelines/${projectId}/status`, {
+    const res = await orchestratorFetch(`/admin/pipelines/${projectId}/status`, {
       headers: adminHeaders(),
     });
     if (!res.ok) return false;
@@ -84,7 +134,7 @@ const EMPTY_USAGE: PipelineUsage = {
 
 export async function getPipelineUsage(projectId: string): Promise<PipelineUsage> {
   try {
-    const res = await fetch(`${ORCHESTRATOR_URL}/admin/pipelines/${projectId}/usage`, {
+    const res = await orchestratorFetch(`/admin/pipelines/${projectId}/usage`, {
       headers: adminHeaders(),
       cache: "no-store",
     });

@@ -121,7 +121,7 @@ sudo tee /etc/caddy/Caddyfile > /dev/null <<'CADDY'
 {
     on_demand_tls {
         # Only allow certificates for subdomains under syncrabbit.live
-        ask http://127.0.0.1:9123/allow-cert
+        ask http://127.0.0.1:3003/allow-cert
     }
 }
 
@@ -142,6 +142,7 @@ CADDY
 Important:
 - The `ask` endpoint must only approve names matching `*.syncrabbit.live` and reject all others.
 - Without `ask`, on-demand issuance is unsafe.
+- The orchestrator admin server now exposes this endpoint at `http://127.0.0.1:3003/allow-cert`.
 
 ### 4.3 Validate and run
 

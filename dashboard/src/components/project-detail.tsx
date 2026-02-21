@@ -48,6 +48,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   const [usage, setUsage] = useState<UsageData>(EMPTY_USAGE);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [refreshingUsage, setRefreshingUsage] = useState(false);
 
   async function loadUsage() {
     const usageRes = await fetch(`/api/projects/${projectId}/usage`, { cache: "no-store" });
@@ -81,12 +82,16 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
     load().catch((err: Error) => setError(err.message));
   }, [projectId]);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadUsage().catch(() => setUsage(EMPTY_USAGE));
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [projectId]);
+  async function refreshUsage() {
+    setRefreshingUsage(true);
+    try {
+      await loadUsage();
+    } catch {
+      setUsage(EMPTY_USAGE);
+    } finally {
+      setRefreshingUsage(false);
+    }
+  }
 
   async function runAction(label: string, path: string) {
     setError(null);
@@ -172,6 +177,14 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Outbound deliveries</h3>
+        <button
+          className="btn btn-secondary"
+          onClick={refreshUsage}
+          disabled={refreshingUsage || busy !== null}
+          style={{ marginBottom: 12 }}
+        >
+          {refreshingUsage ? "Refreshing usage..." : "Refresh usage"}
+        </button>
         <p style={{ fontSize: 28, margin: "8px 0 0" }}>{usage.outbound_deliveries_mtd.toLocaleString()}</p>
         <p className={usageActiveClass} style={{ marginBottom: 0 }}>
           {usage.active ? "Live meter active" : "Live meter unavailable"}

@@ -32,6 +32,7 @@ async fn main() -> anyhow::Result<()> {
         pipeline_manager: pipeline_manager.clone(),
         decryptor: Arc::new(decryptor),
         admin_secret: config.admin_secret.clone(),
+        base_domain: config.base_domain.clone(),
     });
 
     // WebSocket state
