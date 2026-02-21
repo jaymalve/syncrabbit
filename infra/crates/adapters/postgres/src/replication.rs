@@ -71,6 +71,20 @@ pub async fn drop_replication_slot(client: &Client, slot_name: &str) -> Result<(
     Ok(())
 }
 
+/// Convenience wrapper: opens a short-lived connection, drops the slot, and disconnects.
+pub async fn drop_replication_slot_by_url(connection_string: &str, slot_name: &str) -> Result<()> {
+    let (client, connection) =
+        tokio_postgres::connect(connection_string, tokio_postgres::NoTls)
+            .await
+            .map_err(|e| {
+                SyncRabbitError::Adapter(format!("connect for slot drop: {}", e))
+            })?;
+    tokio::spawn(async move {
+        let _ = connection.await;
+    });
+    drop_replication_slot(&client, slot_name).await
+}
+
 /// Simple identifier quoting (prevents SQL injection in DDL).
 fn quote_ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))

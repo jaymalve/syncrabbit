@@ -62,12 +62,15 @@ async fn upgrade_for_project(
     state: &WsState,
     project_id: &str,
 ) -> axum::response::Response {
-    let pipeline = match state.pipeline_manager.get_pipeline(project_id) {
-        Some(p) => p,
-        None => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
+    // Accept connections for any registered project, even if the pipeline isn't running yet.
+    // The pipeline will start on-demand when the first subscriber sends a Subscribe message.
+    if !state.pipeline_manager.is_registered(project_id) {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
 
-    ws.on_upgrade(move |socket| ws_handler::handle_socket(socket, pipeline.state.clone()))
+    let ws_state = state.pipeline_manager.get_or_create_ws_state(project_id);
+
+    ws.on_upgrade(move |socket| ws_handler::handle_socket(socket, ws_state))
         .into_response()
 }
 

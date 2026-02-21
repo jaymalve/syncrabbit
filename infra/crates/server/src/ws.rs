@@ -14,6 +14,7 @@ pub async fn ws_handler(
 ) -> impl IntoResponse {
     let ws_state = Arc::new(WsAppState {
         subscription_manager: state.subscription_manager.clone(),
+        lifecycle_hook: None,
     });
     ws.on_upgrade(|socket| ws_handler::handle_socket(socket, ws_state))
 }

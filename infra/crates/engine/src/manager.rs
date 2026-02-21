@@ -136,12 +136,13 @@ impl SubscriptionManager {
     }
 
     /// Subscribe a client session to a table.
-    /// Returns the subscription ID and a broadcast receiver for CDC events.
+    /// Returns the subscription ID, a broadcast receiver for CDC events, and the
+    /// total subscription count after this insertion (useful for detecting 0→1 transitions).
     pub fn subscribe(
         &self,
         session_id: SessionId,
         table: &str,
-    ) -> Result<(SubscriptionId, broadcast::Receiver<CdcEvent>)> {
+    ) -> Result<(SubscriptionId, broadcast::Receiver<CdcEvent>, usize)> {
         let sub = Subscription {
             id: uuid::Uuid::new_v4(),
             session_id,
@@ -157,6 +158,8 @@ impl SubscriptionManager {
         self.notifiers.insert(sub_id, tx);
         self.refresh_peak_usage();
 
+        let count = self.registry.count();
+
         tracing::info!(
             sub_id = %sub_id,
             session_id = %session_id,
@@ -164,21 +167,24 @@ impl SubscriptionManager {
             "new subscription registered"
         );
 
-        Ok((sub_id, rx))
+        Ok((sub_id, rx, count))
     }
 
     /// Unsubscribe a specific subscription.
-    pub fn unsubscribe(&self, sub_id: &SubscriptionId) {
+    /// Returns the total subscription count after removal.
+    pub fn unsubscribe(&self, sub_id: &SubscriptionId) -> usize {
         if let Some(sub) = self.registry.remove(sub_id) {
             self.sieve.unregister(&sub);
             self.notifiers.remove(sub_id);
             self.refresh_peak_usage();
             tracing::info!(sub_id = %sub_id, "subscription removed");
         }
+        self.registry.count()
     }
 
     /// Remove all subscriptions for a disconnected session.
-    pub fn remove_session(&self, session_id: &SessionId) {
+    /// Returns the removed subscription IDs and the total count after removal.
+    pub fn remove_session(&self, session_id: &SessionId) -> (Vec<SubscriptionId>, usize) {
         let sub_ids = self.registry.remove_session(session_id);
         for sub_id in &sub_ids {
             self.notifiers.remove(sub_id);
@@ -191,6 +197,8 @@ impl SubscriptionManager {
                 "session subscriptions cleaned up"
             );
         }
+        let remaining = self.registry.count();
+        (sub_ids, remaining)
     }
 
     /// Dispatch a CDC event to all matching subscriptions.

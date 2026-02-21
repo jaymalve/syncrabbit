@@ -8,10 +8,25 @@ use crate::manager::SubscriptionManager;
 use crate::protocol::{ClientMessage, ServerMessage};
 use crate::session::ClientSession;
 
+/// Trait for notifying an external system about subscription lifecycle events.
+/// This allows the engine (which doesn't know about pipelines) to signal
+/// when subscribers arrive or depart.
+#[async_trait::async_trait]
+pub trait PipelineLifecycleHook: Send + Sync + 'static {
+    /// Called when the first subscription is created (count went 0→1).
+    /// The implementor should start the CDC pipeline.
+    async fn on_first_subscriber(&self);
+
+    /// Called when the last subscription is removed (count dropped to 0).
+    /// The implementor should schedule pipeline shutdown.
+    async fn on_last_subscriber(&self);
+}
+
 /// Shared state needed by the WebSocket handler.
 /// Both syncrabbit-server and syncrabbit-orchestrator construct this from their own app state.
 pub struct WsAppState {
     pub subscription_manager: Arc<SubscriptionManager>,
+    pub lifecycle_hook: Option<Arc<dyn PipelineLifecycleHook>>,
 }
 
 pub async fn handle_socket(socket: WebSocket, state: Arc<WsAppState>) {
@@ -71,8 +86,15 @@ pub async fn handle_socket(socket: WebSocket, state: Arc<WsAppState>) {
                 match client_msg {
                     ClientMessage::Subscribe { request_id, table } => {
                         match state.subscription_manager.subscribe(session_id, &table) {
-                            Ok((sub_id, mut rx)) => {
+                            Ok((sub_id, mut rx, new_count)) => {
                                 session.active_subscriptions.insert(sub_id);
+
+                                // First subscription across all sessions — start pipeline
+                                if new_count == 1 {
+                                    if let Some(hook) = &state.lifecycle_hook {
+                                        hook.on_first_subscriber().await;
+                                    }
+                                }
                                 let sub_id_str = sub_id.to_string();
 
                                 // Send subscription confirmation
@@ -133,7 +155,12 @@ pub async fn handle_socket(socket: WebSocket, state: Arc<WsAppState>) {
                     ClientMessage::Unsubscribe { subscription_id } => {
                         if let Ok(sub_id) = subscription_id.parse::<uuid::Uuid>() {
                             session.active_subscriptions.remove(&sub_id);
-                            state.subscription_manager.unsubscribe(&sub_id);
+                            let remaining = state.subscription_manager.unsubscribe(&sub_id);
+                            if remaining == 0 {
+                                if let Some(hook) = &state.lifecycle_hook {
+                                    hook.on_last_subscriber().await;
+                                }
+                            }
                         }
                     }
                     ClientMessage::Ping => {
@@ -150,7 +177,12 @@ pub async fn handle_socket(socket: WebSocket, state: Arc<WsAppState>) {
     for handle in forwarder_handles {
         handle.abort();
     }
-    state.subscription_manager.remove_session(&session_id);
+    let (_, remaining) = state.subscription_manager.remove_session(&session_id);
+    if remaining == 0 {
+        if let Some(hook) = &state.lifecycle_hook {
+            hook.on_last_subscriber().await;
+        }
+    }
 
     // Drop outbound_tx to signal the writer task to stop
     drop(outbound_tx);

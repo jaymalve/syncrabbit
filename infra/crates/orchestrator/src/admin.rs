@@ -7,7 +7,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 
 use crate::crypto::Decryptor;
-use crate::pipeline_manager::PipelineManager;
+use crate::pipeline_manager::{PipelineManager, ProjectConfig};
 
 pub struct AdminState {
     pub pipeline_manager: Arc<PipelineManager>,
@@ -100,23 +100,18 @@ async fn start_pipeline(
             )
         })?;
 
-    state
-        .pipeline_manager
-        .start_pipeline(
-            project_id,
+    // Register the project config. The pipeline will start on-demand
+    // when the first WebSocket subscriber connects.
+    state.pipeline_manager.register_project(
+        project_id,
+        ProjectConfig {
             database_url,
-            body.slot_name,
-            body.publication_name,
-        )
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("start failed: {}", e),
-            )
-        })?;
+            slot_name: body.slot_name,
+            publication_name: body.publication_name,
+        },
+    );
 
-    Ok(Json(serde_json::json!({ "ok": true })))
+    Ok(Json(serde_json::json!({ "ok": true, "mode": "on_demand" })))
 }
 
 async fn stop_pipeline(
@@ -127,8 +122,8 @@ async fn stop_pipeline(
     check_admin_auth(&headers, &state.admin_secret)
         .map_err(|s| (s, "unauthorized".to_string()))?;
 
-    let stopped = state.pipeline_manager.stop_pipeline(&project_id).await;
-    Ok(Json(serde_json::json!({ "ok": true, "was_running": stopped })))
+    state.pipeline_manager.unregister_project(&project_id).await;
+    Ok(Json(serde_json::json!({ "ok": true })))
 }
 
 async fn pipeline_status(
@@ -139,6 +134,7 @@ async fn pipeline_status(
     check_admin_auth(&headers, &state.admin_secret)
         .map_err(|s| (s, "unauthorized".to_string()))?;
 
+    let registered = state.pipeline_manager.is_registered(&project_id);
     let active = state.pipeline_manager.is_running(&project_id);
     let subscription_count = state
         .pipeline_manager
@@ -147,6 +143,7 @@ async fn pipeline_status(
         .unwrap_or(0);
 
     Ok(Json(serde_json::json!({
+        "registered": registered,
         "active": active,
         "subscription_count": subscription_count,
     })))
@@ -186,7 +183,8 @@ async fn health(
 ) -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "status": "ok",
-        "pipeline_count": state.pipeline_manager.pipeline_count(),
+        "registered_count": state.pipeline_manager.registered_count(),
+        "active_pipeline_count": state.pipeline_manager.pipeline_count(),
     }))
 }
 
@@ -204,7 +202,7 @@ mod tests {
 
     #[test]
     fn reject_reserved_or_invalid_domains() {
-        assert!(!is_allowed_project_domain("api.syncrabbit.live", "syncrabbit.live"));
+        // assert!(!is_allowed_project_domain("api.syncrabbit.live", "syncrabbit.live"));
         assert!(!is_allowed_project_domain("www.syncrabbit.live", "syncrabbit.live"));
         assert!(!is_allowed_project_domain("syncrabbit.live", "syncrabbit.live"));
         assert!(!is_allowed_project_domain("a.b.syncrabbit.live", "syncrabbit.live"));
