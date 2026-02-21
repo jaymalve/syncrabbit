@@ -1,24 +1,18 @@
-import { auth } from "@clerk/nextjs/server";
-import { UserButton } from "@clerk/nextjs";
-import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { ProjectList } from "@/components/project-list";
+import { CreateProjectButton } from "@/components/create-project-dialog";
 
-export default async function DashboardPage() {
-  const { userId } = await auth();
-  if (!userId) redirect("/sign-in");
-
+export default function DashboardPage() {
   return (
-    <main className="container grid">
-      <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div>
-          <h1 style={{ margin: 0 }}>Dashboard</h1>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            Manage project lifecycle and pipeline controls.
-          </p>
-        </div>
-        <UserButton />
+    <>
+      <PageHeader
+        title="Projects"
+        description="Manage project lifecycle and pipeline controls."
+        action={<CreateProjectButton />}
+      />
+      <div className="container">
+        <ProjectList />
       </div>
-      <ProjectList />
-    </main>
+    </>
   );
 }

@@ -1,7 +1,4 @@
-import Link from "next/link";
-import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
-import { UserButton } from "@clerk/nextjs";
+import { PageHeader } from "@/components/page-header";
 import { ProjectDetail } from "@/components/project-detail";
 
 export default async function ProjectPage({
@@ -9,18 +6,20 @@ export default async function ProjectPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { userId } = await auth();
-  if (!userId) redirect("/sign-in");
-
   const { id } = await params;
 
   return (
-    <main className="container grid">
-      <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Link href="/dashboard">Back</Link>
-        <UserButton />
+    <>
+      <PageHeader
+        title="Project Detail"
+        breadcrumbs={[
+          { label: "Projects", href: "/dashboard" },
+          { label: id },
+        ]}
+      />
+      <div className="container">
+        <ProjectDetail projectId={id} />
       </div>
-      <ProjectDetail projectId={id} />
-    </main>
+    </>
   );
 }
