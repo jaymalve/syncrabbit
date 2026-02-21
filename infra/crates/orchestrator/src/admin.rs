@@ -78,7 +78,7 @@ fn is_allowed_project_domain(domain: &str, base_domain: &str) -> bool {
         return false;
     }
 
-    !matches!(subdomain, "api" | "www" | "app" | "docs")
+    !matches!(subdomain, "www" | "app" | "docs")
 }
 
 async fn start_pipeline(
