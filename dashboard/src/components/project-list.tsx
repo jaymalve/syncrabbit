@@ -93,6 +93,7 @@ export function ProjectList() {
               <strong>{project.name}</strong>
               <span className="muted">{project.id}</span>
               <span className={`status-${project.status === "active" ? "ok" : project.status === "error" ? "error" : "pending"}`}>
+                <span className={`status-dot status-dot-${project.status === "active" ? "ok" : project.status === "error" ? "error" : "pending"}`}></span>
                 {project.status}
               </span>
             </Link>
