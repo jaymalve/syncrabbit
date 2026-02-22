@@ -1,24 +1,7 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
-import { JetBrains_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
-
-const generalSans = localFont({
-  src: [
-    {
-      path: "../../public/fonts/GeneralSans-Variable.woff2",
-      style: "normal",
-    },
-  ],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "syncrabbit — Real-time sync for PostgreSQL",
@@ -39,7 +22,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${generalSans.variable} ${jetbrainsMono.variable} min-h-screen antialiased`}
+        className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen antialiased font-sans`}
       >
         <div className="noise-overlay" aria-hidden="true" />
         {children}

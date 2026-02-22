@@ -7,24 +7,24 @@ export default function Pricing() {
       <div className="mx-auto max-w-[1400px]">
         <FadeInUp>
           <div className="text-center">
-            <h2 className="text-[2rem] font-semibold tracking-[-0.02em] text-[#ededed] md:text-[2.5rem]">
+            <h2 className="text-[2rem] font-semibold tracking-[-0.02em] text-[#0f0f10] md:text-[2.5rem]">
               Start free. Scale with your users.
             </h2>
           </div>
         </FadeInUp>
 
-        <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3 md:items-stretch">
           {PRICING_TIERS.map((tier, i) => (
-            <FadeInUp key={tier.name} delay={i * 0.1}>
+            <FadeInUp key={tier.name} delay={i * 0.1} className="h-full">
               <div
-                className={`relative rounded-xl border p-8 transition-all duration-300 ${
+                className={`relative flex h-full flex-col rounded-xl border border-transparent p-8 transition-all duration-300 ${
                   tier.highlighted
-                    ? "border-[#333333] bg-[#111111] shadow-[0_0_80px_rgba(52,211,153,0.08)]"
-                    : "border-[#1a1a1a] bg-[#111111] hover:border-[#333333]"
+                    ? "bg-[#111111]"
+                    : "bg-[#111111]"
                 }`}
               >
                 {tier.highlighted && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#10B981] px-3 py-1 text-[0.6875rem] font-medium text-black">
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#0f0f10] px-3 py-1 text-[0.6875rem] font-medium text-[#fffee3]">
                     Popular
                   </span>
                 )}
@@ -42,7 +42,7 @@ export default function Pricing() {
                   )}
                 </div>
 
-                <ul className="mt-8 flex flex-col gap-3">
+                <ul className="mt-8 flex flex-1 flex-col gap-3">
                   {tier.features.map((feature) => (
                     <li
                       key={feature}
@@ -70,8 +70,8 @@ export default function Pricing() {
                   href="#"
                   className={`mt-8 block rounded-full py-3 text-center text-sm font-medium transition-all ${
                     tier.highlighted
-                      ? "bg-[#10B981] text-black hover:opacity-90"
-                      : "border border-[#333333] text-[#ededed] hover:border-[#555555]"
+                      ? "bg-[#0f0f10] text-[#fffee3] hover:opacity-90"
+                      : "border border-transparent text-[#ededed] hover:opacity-80"
                   }`}
                 >
                   {tier.cta}
@@ -82,7 +82,7 @@ export default function Pricing() {
         </div>
 
         <FadeInUp delay={0.3}>
-          <p className="mt-10 text-center text-sm text-[#555555]">
+          <p className="mt-10 text-center text-sm text-[#3f3f46]">
             All plans include: React SDK, TypeScript codegen, auto-reconnect,
             community Discord
           </p>

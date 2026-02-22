@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-bg: #fffee3;
+  --color-primary: #0f0f10;
 }
 
 @layer base {
@@ -12,8 +14,8 @@
 
   html,
   body {
-    background-color: #0a0a0a;
-    color: #ededed;
+    background-color: #fffee3;
+    color: #0f0f10;
   }
 
   body {

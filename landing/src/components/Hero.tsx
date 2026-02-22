@@ -70,7 +70,7 @@ export default function Hero() {
       <div className="relative mx-auto max-w-[1400px]">
         {/* Left-aligned tagline + CTA */}
         <FadeInUp>
-          <h1 className="max-w-[700px] text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#ededed] md:text-[3.5rem]">
+          <h1 className="max-w-[700px] text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0f0f10] md:text-[3.5rem]">
             Built to keep your database
             <br />
             and UI perfectly in sync.
@@ -78,7 +78,7 @@ export default function Hero() {
         </FadeInUp>
 
         <FadeInUp delay={0.1}>
-          <p className="mt-5 max-w-[480px] text-[1rem] leading-relaxed text-[#888888] md:text-[1.15rem]">
+          <p className="mt-5 max-w-[480px] text-[1rem] leading-relaxed text-[#52525b] md:text-[1.15rem]">
             Real-time sync for PostgreSQL. No backend changes, no polling, no
             WebSocket boilerplate. Just React hooks that stay alive.
           </p>
@@ -88,7 +88,7 @@ export default function Hero() {
           <div className="mt-8">
             <a
               href="#"
-              className="inline-flex items-center gap-2 rounded-full bg-[#10B981] px-7 py-3 text-sm font-medium text-black transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0f0f10] px-7 py-3 text-sm font-medium text-[#fffee3] transition-opacity hover:opacity-90"
             >
               Get Started
               <svg
@@ -109,9 +109,9 @@ export default function Hero() {
 
         {/* Demo window — Cursor-style large embedded app preview */}
         <FadeInUp delay={0.3}>
-          <div className="mt-16 overflow-hidden rounded-xl border border-[#222222] bg-[#0e0e0e] shadow-[0_0_80px_rgba(0,0,0,0.5)] md:mt-20">
+          <div className="mt-16 overflow-hidden rounded-xl border border-transparent bg-[#0e0e0e] md:mt-20">
             {/* Window title bar */}
-            <div className="flex items-center justify-between border-b border-[#1a1a1a] bg-[#111111] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-transparent bg-[#111111] px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-full bg-[#333333]" />
                 <span className="h-3 w-3 rounded-full bg-[#333333]" />
@@ -126,14 +126,14 @@ export default function Hero() {
             {/* Demo content: split-screen DB → UI */}
             <div className="flex flex-col md:flex-row">
               {/* Database Panel */}
-              <div className="flex-1 border-b border-[#1a1a1a] p-5 md:border-b-0 md:border-r md:p-6">
+              <div className="flex-1 border-b border-transparent p-5 md:border-b-0 md:border-r md:p-6">
                 <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
                   PostgreSQL
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-[0.8125rem]">
                     <thead>
-                      <tr className="border-b border-[#1a1a1a]">
+                      <tr className="border-b border-transparent">
                         <th className="pb-2 pr-4 font-medium text-[#555555]">
                           id
                         </th>
@@ -152,7 +152,7 @@ export default function Hero() {
                       {ORDERS.map((order, i) => (
                         <tr
                           key={order.id}
-                          className="border-b border-[#1a1a1a] last:border-0"
+                          className="border-b border-transparent last:border-0"
                         >
                           <td className="py-2.5 pr-4 text-[#555555]">
                             {order.id}
@@ -212,7 +212,7 @@ export default function Hero() {
                 <AnimatePresence>
                   {(phase === "syncing" || phase === "db-change") && (
                     <motion.div
-                      className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-[#333] bg-[#111111]"
+                      className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-transparent bg-[#111111]"
                       initial={{ opacity: 0, scale: 0.5 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.5 }}
@@ -251,7 +251,7 @@ export default function Hero() {
                   {ORDERS.map((order, i) => (
                     <div
                       key={order.id}
-                      className="flex items-center justify-between rounded-lg border border-[#1a1a1a] bg-[#0a0a0a] px-4 py-3"
+                      className="flex items-center justify-between rounded-lg border border-transparent bg-[#0a0a0a] px-4 py-3"
                     >
                       <div>
                         <p className="text-[0.8125rem] text-[#ededed]">
@@ -290,7 +290,7 @@ export default function Hero() {
             </div>
 
             {/* Bottom status bar */}
-            <div className="flex items-center justify-between border-t border-[#1a1a1a] px-4 py-2">
+            <div className="flex items-center justify-between border-t border-transparent px-4 py-2">
               <div className="flex items-center gap-2">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${

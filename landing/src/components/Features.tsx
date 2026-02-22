@@ -6,7 +6,7 @@ function FeatureSection({
   cta,
   visual,
   reversed = false,
-  accentColor = "#34D399",
+  accentColor = "#0f0f10",
 }: {
   title: string;
   description: string;
@@ -33,10 +33,10 @@ function FeatureSection({
 
       {/* Text */}
       <FadeInUp delay={0.15} className="w-full md:w-[42%]">
-        <h3 className="text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.02em] text-[#ededed] md:text-[2rem]">
+        <h3 className="text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.02em] text-[#0f0f10] md:text-[2rem]">
           {title}
         </h3>
-        <p className="mt-4 text-[1rem] leading-relaxed text-[#888888] md:text-[1.1rem]">
+        <p className="mt-4 text-[1rem] leading-relaxed text-[#52525b] md:text-[1.1rem]">
           {description}
         </p>
         <a
@@ -66,8 +66,8 @@ function FeatureSection({
 /* ── Visual: Terminal showing type generation ── */
 function TypeGenVisual() {
   return (
-    <div className="overflow-hidden rounded-xl border border-[#222222] bg-[#111111]">
-      <div className="flex items-center gap-2 border-b border-[#1a1a1a] px-5 py-3">
+    <div className="overflow-hidden rounded-xl border border-transparent bg-[#111111]">
+      <div className="flex items-center gap-2 border-b border-transparent px-5 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
@@ -115,8 +115,8 @@ function LatencyVisual() {
   const bars = [3, 5, 4, 7, 6, 4, 8, 5, 3, 6, 4, 7, 5, 3, 6, 8, 4, 5, 7, 3];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#222222] bg-[#111111]">
-      <div className="flex items-center justify-between border-b border-[#1a1a1a] px-5 py-3">
+    <div className="overflow-hidden rounded-xl border border-transparent bg-[#111111]">
+      <div className="flex items-center justify-between border-b border-transparent px-5 py-3">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
@@ -180,8 +180,8 @@ function LatencyVisual() {
 /* ── Visual: Auto-reconnect timeline ── */
 function ReconnectVisual() {
   return (
-    <div className="overflow-hidden rounded-xl border border-[#222222] bg-[#111111]">
-      <div className="flex items-center gap-2 border-b border-[#1a1a1a] px-5 py-3">
+    <div className="overflow-hidden rounded-xl border border-transparent bg-[#111111]">
+      <div className="flex items-center gap-2 border-b border-transparent px-5 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
@@ -246,7 +246,7 @@ export default function Features() {
           description="One command generates TypeScript types from your Postgres schema. Your queries are always type-safe — no manual interfaces, no drift between database and code."
           cta="Learn about codegen"
           visual={<TypeGenVisual />}
-          accentColor="#34D399"
+          accentColor="#0f0f10"
         />
 
         {/* Feature 2: Performance — visual right, text left */}
@@ -256,7 +256,7 @@ export default function Features() {
           cta="See benchmarks"
           visual={<LatencyVisual />}
           reversed
-          accentColor="#F59E0B"
+          accentColor="#0f0f10"
         />
 
         {/* Feature 3: Reconnect — visual left, text right */}
@@ -265,7 +265,7 @@ export default function Features() {
           description="Automatic reconnection with event replay. When the connection drops, syncrabbit picks up exactly where it left off — your users never notice a thing."
           cta="Learn about reliability"
           visual={<ReconnectVisual />}
-          accentColor="#A78BFA"
+          accentColor="#0f0f10"
         />
       </div>
     </section>
