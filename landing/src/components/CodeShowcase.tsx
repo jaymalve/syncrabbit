@@ -141,7 +141,7 @@ export default function CodeShowcase() {
             </p>
             <a
               href="#"
-              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[#ededed] transition-opacity hover:opacity-70"
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[#34D399] transition-opacity hover:opacity-70"
             >
               Read the docs
               <svg

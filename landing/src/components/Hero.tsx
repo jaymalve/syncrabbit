@@ -63,7 +63,7 @@ export default function Hero() {
         className="pointer-events-none absolute top-0 left-0 h-[600px] w-[800px] -translate-x-1/4"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(255,255,255,0.02) 0%, transparent 70%)",
+            "radial-gradient(ellipse at center, rgba(52,211,153,0.03) 0%, transparent 70%)",
         }}
       />
 
@@ -88,7 +88,7 @@ export default function Hero() {
           <div className="mt-8">
             <a
               href="#"
-              className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-medium text-black transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-full bg-[#10B981] px-7 py-3 text-sm font-medium text-black transition-opacity hover:opacity-90"
             >
               Get Started
               <svg
@@ -177,8 +177,8 @@ export default function Hero() {
                                   animate={{
                                     backgroundColor:
                                       phase === "db-change"
-                                        ? "rgba(255,255,255,0.08)"
-                                        : "rgba(255,255,255,0)",
+                                        ? "rgba(52,211,153,0.12)"
+                                        : "rgba(52,211,153,0)",
                                   }}
                                   transition={{ duration: 0.4 }}
                                 >
@@ -223,7 +223,7 @@ export default function Hero() {
                         height="12"
                         viewBox="0 0 24 24"
                         fill="none"
-                        stroke="#ededed"
+                        stroke="#34D399"
                         strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -295,7 +295,7 @@ export default function Hero() {
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     phase === "syncing" || phase === "db-change"
-                      ? "bg-white"
+                      ? "bg-[#34D399]"
                       : "bg-[#333333]"
                   } transition-colors`}
                 />

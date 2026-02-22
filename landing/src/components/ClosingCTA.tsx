@@ -8,7 +8,7 @@ export default function ClosingCTA() {
           className="mx-auto max-w-[1400px] rounded-2xl border border-[#1a1a1a] px-8 py-20 text-center md:px-16"
           style={{
             background:
-              "radial-gradient(ellipse at center, #161616 0%, #0A0A0A 100%)",
+              "radial-gradient(ellipse at center, rgba(52,211,153,0.03) 0%, #0A0A0A 100%)",
           }}
         >
           <h2 className="text-[2rem] font-semibold tracking-[-0.02em] text-[#ededed] md:text-[2.5rem]">
@@ -19,7 +19,7 @@ export default function ClosingCTA() {
           </p>
           <a
             href="#"
-            className="mt-8 inline-block rounded-full bg-white px-10 py-3.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+            className="mt-8 inline-block rounded-full bg-[#10B981] px-10 py-3.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
           >
             Get Started
           </a>

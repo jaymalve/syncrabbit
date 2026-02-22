@@ -19,12 +19,12 @@ export default function Pricing() {
               <div
                 className={`relative rounded-xl border p-8 transition-all duration-300 ${
                   tier.highlighted
-                    ? "border-[#333333] bg-[#111111] shadow-[0_0_80px_rgba(255,255,255,0.05)]"
+                    ? "border-[#333333] bg-[#111111] shadow-[0_0_80px_rgba(52,211,153,0.08)]"
                     : "border-[#1a1a1a] bg-[#111111] hover:border-[#333333]"
                 }`}
               >
                 {tier.highlighted && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-[0.6875rem] font-medium text-black">
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#10B981] px-3 py-1 text-[0.6875rem] font-medium text-black">
                     Popular
                   </span>
                 )}
@@ -70,7 +70,7 @@ export default function Pricing() {
                   href="#"
                   className={`mt-8 block rounded-full py-3 text-center text-sm font-medium transition-all ${
                     tier.highlighted
-                      ? "bg-white text-black hover:opacity-90"
+                      ? "bg-[#10B981] text-black hover:opacity-90"
                       : "border border-[#333333] text-[#ededed] hover:border-[#555555]"
                   }`}
                 >

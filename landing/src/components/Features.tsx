@@ -6,12 +6,14 @@ function FeatureSection({
   cta,
   visual,
   reversed = false,
+  accentColor = "#34D399",
 }: {
   title: string;
   description: string;
   cta: string;
   visual: React.ReactNode;
   reversed?: boolean;
+  accentColor?: string;
 }) {
   return (
     <div
@@ -20,7 +22,14 @@ function FeatureSection({
       }`}
     >
       {/* Visual */}
-      <FadeInUp className="w-full md:w-[58%]">{visual}</FadeInUp>
+      <FadeInUp className="w-full md:w-[58%]">
+        <div
+          className="rounded-xl"
+          style={{ boxShadow: `0 0 60px ${accentColor}08` }}
+        >
+          {visual}
+        </div>
+      </FadeInUp>
 
       {/* Text */}
       <FadeInUp delay={0.15} className="w-full md:w-[42%]">
@@ -32,7 +41,8 @@ function FeatureSection({
         </p>
         <a
           href="#"
-          className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[#ededed] transition-opacity hover:opacity-70"
+          className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-70"
+          style={{ color: accentColor }}
         >
           {cta}
           <svg
@@ -236,6 +246,7 @@ export default function Features() {
           description="One command generates TypeScript types from your Postgres schema. Your queries are always type-safe — no manual interfaces, no drift between database and code."
           cta="Learn about codegen"
           visual={<TypeGenVisual />}
+          accentColor="#34D399"
         />
 
         {/* Feature 2: Performance — visual right, text left */}
@@ -245,6 +256,7 @@ export default function Features() {
           cta="See benchmarks"
           visual={<LatencyVisual />}
           reversed
+          accentColor="#F59E0B"
         />
 
         {/* Feature 3: Reconnect — visual left, text right */}
@@ -253,6 +265,7 @@ export default function Features() {
           description="Automatic reconnection with event replay. When the connection drops, syncrabbit picks up exactly where it left off — your users never notice a thing."
           cta="Learn about reliability"
           visual={<ReconnectVisual />}
+          accentColor="#A78BFA"
         />
       </div>
     </section>

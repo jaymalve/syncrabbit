@@ -43,7 +43,7 @@ export default function Navbar() {
         {/* CTA */}
         <a
           href="#"
-          className="hidden rounded-full bg-white px-5 py-2 text-sm font-medium text-black transition-opacity hover:opacity-90 md:inline-block"
+          className="hidden rounded-full bg-[#10B981] px-5 py-2 text-sm font-medium text-black transition-opacity hover:opacity-90 md:inline-block"
         >
           Get Started
         </a>
@@ -88,7 +88,7 @@ export default function Navbar() {
             ))}
             <a
               href="#"
-              className="mt-2 inline-block rounded-full bg-white px-5 py-2 text-center text-sm font-medium text-black"
+              className="mt-2 inline-block rounded-full bg-[#10B981] px-5 py-2 text-center text-sm font-medium text-black"
             >
               Get Started
             </a>
