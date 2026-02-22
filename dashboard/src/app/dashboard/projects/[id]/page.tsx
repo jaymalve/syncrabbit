@@ -11,11 +11,11 @@ export default async function ProjectPage({
   return (
     <div className="min-h-screen lg:grid lg:h-screen lg:grid-rows-[auto_1fr] lg:overflow-hidden">
       <PageHeader
-        title="Project Console"
-        description="Monitor status, run lifecycle actions, and verify usage."
+        title=""
+        description=""
         breadcrumbs={[{ label: "Projects", href: "/dashboard" }, { label: id }]}
       />
-      <div className="mx-auto w-full max-w-[900px] px-6 py-6 lg:flex lg:h-full lg:overflow-hidden lg:px-6 lg:pb-3 lg:pt-2">
+      <div className="px-6 py-6 lg:flex lg:h-full lg:overflow-hidden lg:px-6 lg:pb-3 lg:pt-2">
         <ProjectDetail projectId={id} />
       </div>
     </div>
