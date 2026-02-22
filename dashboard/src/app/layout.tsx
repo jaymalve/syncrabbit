@@ -66,7 +66,9 @@ export default function RootLayout({
       }}
     >
       <html lang="en">
-        <body className={spaceGrotesk.variable}>{children}</body>
+        <body className={`${spaceGrotesk.variable} min-h-screen bg-zinc-950 text-zinc-50`}>
+          {children}
+        </body>
       </html>
     </ClerkProvider>
   );

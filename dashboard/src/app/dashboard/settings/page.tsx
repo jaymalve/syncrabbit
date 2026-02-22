@@ -7,9 +7,9 @@ export default function SettingsPage() {
         title="Settings"
         description="Account and workspace settings."
       />
-      <div className="container">
-        <div className="card">
-          <p className="muted">Settings coming soon.</p>
+      <div className="mx-auto max-w-[900px] px-6 py-6">
+        <div className="rounded-md border border-white/10 bg-zinc-950 p-[18px]">
+          <p className="text-zinc-500">Settings coming soon.</p>
         </div>
       </div>
     </>

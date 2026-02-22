@@ -11,9 +11,9 @@ export default async function DashboardLayout({
   if (!userId) redirect("/sign-in");
 
   return (
-    <div className="dashboard-layout">
+    <div className="flex min-h-screen">
       <Sidebar />
-      <main className="dashboard-main">{children}</main>
+      <main className="min-h-screen flex-1 lg:ml-60">{children}</main>
     </div>
   );
 }

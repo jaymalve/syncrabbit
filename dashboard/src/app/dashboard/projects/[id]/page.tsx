@@ -9,17 +9,15 @@ export default async function ProjectPage({
   const { id } = await params;
 
   return (
-    <>
+    <div className="min-h-screen lg:grid lg:h-screen lg:grid-rows-[auto_1fr] lg:overflow-hidden">
       <PageHeader
-        title="Project Detail"
-        breadcrumbs={[
-          { label: "Projects", href: "/dashboard" },
-          { label: id },
-        ]}
+        title="Project Console"
+        description="Monitor status, run lifecycle actions, and verify usage."
+        breadcrumbs={[{ label: "Projects", href: "/dashboard" }, { label: id }]}
       />
-      <div className="container">
+      <div className="mx-auto w-full max-w-[900px] px-6 py-6 lg:flex lg:h-full lg:overflow-hidden lg:px-6 lg:pb-3 lg:pt-2">
         <ProjectDetail projectId={id} />
       </div>
-    </>
+    </div>
   );
 }

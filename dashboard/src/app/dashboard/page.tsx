@@ -10,7 +10,7 @@ export default function DashboardPage() {
         description="Manage project lifecycle and pipeline controls."
         action={<CreateProjectButton />}
       />
-      <div className="container">
+      <div className="mx-auto max-w-[900px] px-6 py-6">
         <ProjectList />
       </div>
     </>

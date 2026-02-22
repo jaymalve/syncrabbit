@@ -10,6 +10,12 @@ type ProjectSummary = {
   url: string;
 };
 
+function statusClasses(status: string) {
+  if (status === "active") return "text-green-500";
+  if (status === "error") return "text-red-500";
+  return "text-amber-500";
+}
+
 export function ProjectList() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -25,30 +31,29 @@ export function ProjectList() {
   }, []);
 
   return (
-    <div className="grid">
+    <div className="grid gap-3.5">
       {projects.length === 0 && !error && (
-        <p className="muted">No projects yet. Create one to get started.</p>
+        <p className="text-zinc-500">No projects yet. Create one to get started.</p>
       )}
       {projects.map((project) => (
         <Link
           key={project.id}
           href={`/dashboard/projects/${project.id}`}
-          className="card"
-          style={{ textDecoration: "none" }}
+          className="grid gap-2 rounded-md border border-white/10 bg-zinc-950 p-[18px] no-underline transition hover:border-white/20"
         >
           <strong>{project.name}</strong>
-          <span className="muted">{project.id}</span>
-          <span
-            className={`status-${project.status === "active" ? "ok" : project.status === "error" ? "error" : "pending"}`}
-          >
-            <span
-              className={`status-dot status-dot-${project.status === "active" ? "ok" : project.status === "error" ? "error" : "pending"}`}
-            ></span>
+          <span className="text-zinc-500">{project.id}</span>
+          <span className={`inline-flex items-center gap-2 font-bold ${statusClasses(project.status)}`}>
+            <span className={`inline-block size-2 rounded-full bg-current`}></span>
             {project.status}
           </span>
         </Link>
       ))}
-      {error && <div className="card status-error">{error}</div>}
+      {error && (
+        <div className="rounded-md border border-red-500/30 bg-zinc-950 p-[18px] font-bold text-red-500">
+          {error}
+        </div>
+      )}
     </div>
   );
 }

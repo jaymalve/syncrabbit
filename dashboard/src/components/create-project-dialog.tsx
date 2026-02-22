@@ -3,12 +3,17 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
+const primaryButtonClass =
+  "rounded-md border border-transparent bg-zinc-50 px-3.5 py-2.5 text-sm font-semibold tracking-wide text-zinc-900 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50";
+const secondaryButtonClass =
+  "rounded-md border border-white/10 bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold tracking-wide text-zinc-50 transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-50";
+
 export function CreateProjectButton() {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button className="btn btn-primary" onClick={() => setOpen(true)}>
+      <button className={primaryButtonClass} onClick={() => setOpen(true)}>
         New Project
       </button>
       {open && <CreateProjectDialog onClose={() => setOpen(false)} />}
@@ -44,37 +49,38 @@ function CreateProjectDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="dialog-overlay" onClick={onClose}>
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ marginTop: 0 }}>Create Project</h2>
-        <form onSubmit={onCreate} className="grid">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60" onClick={onClose}>
+      <div
+        className="w-full max-w-[480px] rounded-[10px] border border-white/10 bg-zinc-950 p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="mt-0">Create Project</h2>
+        <form onSubmit={onCreate} className="grid gap-3.5">
           <input
-            className="input"
+            className="w-full rounded-md border border-white/10 bg-zinc-950 px-2.5 py-2.5 text-zinc-50"
             placeholder="Project name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
           <input
-            className="input"
+            className="w-full rounded-md border border-white/10 bg-zinc-950 px-2.5 py-2.5 text-zinc-50"
             placeholder="postgres://..."
             value={databaseUrl}
             onChange={(e) => setDatabaseUrl(e.target.value)}
             required
           />
-          {error && <p className="status-error">{error}</p>}
-          <div
-            style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}
-          >
+          {error && <p className="font-bold text-red-500">{error}</p>}
+          <div className="flex justify-end gap-2.5">
             <button
               type="button"
-              className="btn btn-secondary"
+              className={secondaryButtonClass}
               onClick={onClose}
             >
               Cancel
             </button>
             <button
-              className="btn btn-primary"
+              className={primaryButtonClass}
               disabled={loading}
               type="submit"
             >
