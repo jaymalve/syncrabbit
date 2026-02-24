@@ -24,9 +24,9 @@ type Phase = "idle" | "active" | "hold";
 const OPERATIONS: Operation[] = ["insert", "update", "delete"];
 
 const SHIMMER_COLORS: Record<Operation, string> = {
-  insert: "rgba(34,197,94,0.12)",
-  update: "rgba(234,179,8,0.12)",
-  delete: "rgba(239,68,68,0.12)",
+  insert: "rgba(34,197,94,0.10)",
+  update: "rgba(234,179,8,0.10)",
+  delete: "rgba(239,68,68,0.10)",
 };
 
 export default function Hero() {
@@ -60,11 +60,11 @@ export default function Hero() {
       const t1 = setTimeout(() => {
         setPhase("active");
         setShimmerKey((k) => k + 1);
-      }, 1500);
+      }, 1100);
 
       const t2 = setTimeout(() => {
         setPhase("hold");
-      }, 2100);
+      }, 1750);
 
       timersRef.current = [t1, t2];
     },
@@ -78,7 +78,7 @@ export default function Hero() {
     const interval = setInterval(() => {
       currentIndex = (currentIndex + 1) % 3;
       runCycle(currentIndex);
-    }, 4500);
+    }, 3500);
 
     return () => {
       timersRef.current.forEach(clearTimeout);
@@ -172,11 +172,11 @@ export default function Hero() {
             {/* Demo content: split-screen DB → UI */}
             <div className="flex flex-col md:flex-row">
               {/* Database Panel */}
-              <div className="flex-1 border-b border-[#2a2820] p-5 md:border-b-0 md:border-r md:p-6">
+              <div className="flex min-h-[350px] flex-1 flex-col border-b border-[#2a2820] p-5 md:min-h-[372px] md:border-b-0 md:border-r md:p-6">
                 <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
                   PostgreSQL
                 </p>
-                <div className="overflow-x-auto">
+                <div className="h-[280px] overflow-x-auto overflow-y-hidden md:h-[300px]">
                   <table className="w-full text-left text-[0.8125rem]">
                     <thead>
                       <tr className="border-b border-transparent">
@@ -195,7 +195,7 @@ export default function Hero() {
                       </tr>
                     </thead>
                     <tbody className="font-mono text-[0.8125rem]">
-                      <AnimatePresence mode="popLayout">
+                      <AnimatePresence mode="sync">
                         {displayOrders.map((order) => {
                           const isActive = order.id === activeRowId && phase === "active";
                           const isDeleting =
@@ -209,19 +209,23 @@ export default function Hero() {
                               className="border-b border-transparent last:border-0"
                               initial={
                                 order.id === "005"
-                                  ? { opacity: 0, height: 0 }
+                                  ? { opacity: 0, y: 4 }
                                   : false
                               }
                               animate={{
                                 opacity: isDeleting ? 0 : 1,
-                                height: isDeleting ? 0 : "auto",
+                                y: isDeleting ? -4 : 0,
                                 backgroundColor: isActive
                                   ? shimmerColor
                                   : noColor,
                               }}
-                              exit={{ opacity: 0, height: 0 }}
-                              transition={{ duration: 0.6 }}
-                              layout
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{
+                                opacity: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                                y: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                                backgroundColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                              }}
+                              layout="position"
                             >
                               <td className="py-2.5 pr-4 text-[#555555]">
                                 {order.id}
@@ -257,12 +261,12 @@ export default function Hero() {
               </div>
 
               {/* UI Panel */}
-              <div className="flex-1 p-5 md:p-6">
+              <div className="flex min-h-[350px] flex-1 flex-col p-5 md:min-h-[372px] md:p-6">
                 <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
                   React UI
                 </p>
-                <div className="flex flex-col gap-2.5">
-                  <AnimatePresence mode="popLayout">
+                <div className="flex h-[280px] flex-col gap-2.5 overflow-hidden md:h-[300px]">
+                  <AnimatePresence mode="sync">
                     {displayOrders.map((order) => {
                       const isActive = order.id === activeRowId && phase === "active";
                       const isDeleting =
@@ -275,22 +279,28 @@ export default function Hero() {
                       return (
                         <motion.div
                           key={order.id}
-                          className="flex items-center justify-between rounded-lg border border-[#2a2820] bg-[#211f15] px-4 py-3"
+                          className="flex items-center justify-between overflow-hidden rounded-lg border border-[#2a2820] bg-[#211f15] px-4 py-3"
                           initial={
                             order.id === "005"
-                              ? { opacity: 0, height: 0 }
+                              ? { opacity: 0, y: 5, scale: 0.99 }
                               : false
                           }
                           animate={{
                             opacity: isDeleting ? 0 : 1,
-                            height: isDeleting ? 0 : "auto",
+                            y: isDeleting ? -5 : 0,
+                            scale: isDeleting ? 0.99 : 1,
                             backgroundColor: isActive
                               ? shimmerColor
                               : "rgba(33,31,21,1)",
                           }}
-                          exit={{ opacity: 0, height: 0 }}
-                          transition={{ duration: 0.6 }}
-                          layout
+                          exit={{ opacity: 0, y: -5, scale: 0.99 }}
+                          transition={{
+                            opacity: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                            y: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                            scale: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                            backgroundColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                          }}
+                          layout="position"
                         >
                           <div>
                             <p className="text-[0.8125rem] text-[#ededed]">
