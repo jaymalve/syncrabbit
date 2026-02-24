@@ -1,70 +1,108 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import FadeInUp from "./FadeInUp";
 
-const ORDERS = [
+const BASE_ORDERS = [
   { id: "001", customer: "Alice Chen", status: "completed", total: "249.00" },
   { id: "002", customer: "Bob Park", status: "pending", total: "89.50" },
   { id: "003", customer: "Carol Davis", status: "completed", total: "412.00" },
   { id: "004", customer: "Dan Lee", status: "active", total: "67.25" },
 ];
 
-type Phase = "idle" | "db-change" | "syncing" | "ui-update" | "hold";
+const INSERT_ROW = {
+  id: "005",
+  customer: "Eve Zhang",
+  status: "pending",
+  total: "155.00",
+};
+
+type Operation = "insert" | "update" | "delete";
+type Phase = "idle" | "active" | "hold";
+
+const OPERATIONS: Operation[] = ["insert", "update", "delete"];
+
+const SHIMMER_COLORS: Record<Operation, string> = {
+  insert: "rgba(34,197,94,0.12)",
+  update: "rgba(234,179,8,0.12)",
+  delete: "rgba(239,68,68,0.12)",
+};
 
 export default function Hero() {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [dbStatus, setDbStatus] = useState("pending");
-  const [uiStatus, setUiStatus] = useState("pending");
+  const [opIndex, setOpIndex] = useState(0);
+  const [shimmerKey, setShimmerKey] = useState(0);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const runCycle = useCallback(() => {
-    setPhase("idle");
-    setDbStatus("pending");
-    setUiStatus("pending");
+  const operation = OPERATIONS[opIndex % 3];
 
-    const t1 = setTimeout(() => {
-      setPhase("db-change");
-      setDbStatus("completed");
-    }, 1500);
+  const displayOrders = useMemo(() => {
+    if (operation === "insert" && phase !== "idle") {
+      return [...BASE_ORDERS, INSERT_ROW];
+    }
+    if (operation === "delete" && phase === "hold") {
+      return BASE_ORDERS.filter((o) => o.id !== "004");
+    }
+    return BASE_ORDERS;
+  }, [operation, phase]);
 
-    const t2 = setTimeout(() => {
-      setPhase("syncing");
-    }, 2200);
+  const bobStatus =
+    operation === "update" && phase !== "idle" ? "completed" : "pending";
 
-    const t3 = setTimeout(() => {
-      setPhase("ui-update");
-      setUiStatus("completed");
-    }, 3200);
+  const runCycle = useCallback(
+    (index: number) => {
+      timersRef.current.forEach(clearTimeout);
 
-    const t4 = setTimeout(() => {
-      setPhase("hold");
-    }, 3800);
+      setOpIndex(index);
+      setPhase("idle");
 
-    return [t1, t2, t3, t4];
-  }, []);
+      const t1 = setTimeout(() => {
+        setPhase("active");
+        setShimmerKey((k) => k + 1);
+      }, 1500);
+
+      const t2 = setTimeout(() => {
+        setPhase("hold");
+      }, 2100);
+
+      timersRef.current = [t1, t2];
+    },
+    [],
+  );
 
   useEffect(() => {
-    let timers = runCycle();
+    let currentIndex = 0;
+    runCycle(currentIndex);
+
     const interval = setInterval(() => {
-      timers.forEach(clearTimeout);
-      timers = runCycle();
-    }, 6500);
+      currentIndex = (currentIndex + 1) % 3;
+      runCycle(currentIndex);
+    }, 4500);
+
     return () => {
-      timers.forEach(clearTimeout);
+      timersRef.current.forEach(clearTimeout);
       clearInterval(interval);
     };
   }, [runCycle]);
 
+  const shimmerColor = SHIMMER_COLORS[operation];
+  const noColor = "rgba(0,0,0,0)";
+
+  // Which row index gets the shimmer?
+  const activeRowId =
+    operation === "insert"
+      ? "005"
+      : operation === "update"
+        ? "002"
+        : "004";
+
   return (
-    <section className="relative overflow-hidden px-6 pt-[140px] pb-[120px] md:pt-[180px] md:pb-[160px]">
-      <div className="relative mx-auto max-w-[1400px]">
-        {/* Left-aligned tagline + CTA */}
+    <section className="relative overflow-hidden px-6 pt-[140px] pb-[120px] md:px-12 md:pt-[180px] md:pb-[160px] lg:px-20">
+      <div className="relative mx-auto max-w-[1200px]">
         <FadeInUp>
           <h1 className="max-w-[800px] text-[2rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#FAFAFA] md:text-[3rem]">
-            Postgres to React in milliseconds.
-            <br />
-            Zero boilerplate.
+            The easiest real-time you&apos;ll ever ship.
           </h1>
         </FadeInUp>
 
@@ -98,20 +136,37 @@ export default function Hero() {
           </div>
         </FadeInUp>
 
-        {/* Demo window — Cursor-style large embedded app preview */}
+        {/* Demo window */}
         <FadeInUp delay={0.3}>
           <div className="mt-16 overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] md:mt-20">
-            {/* Window title bar */}
-            <div className="flex items-center justify-between border-b border-[#2a2820] bg-[#211f15] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#3a3830]" />
-                <span className="h-3 w-3 rounded-full bg-[#3a3830]" />
-                <span className="h-3 w-3 rounded-full bg-[#3a3830]" />
+            {/* Safari-style tabs */}
+            <div className="flex border-b border-[#2a2820]">
+              {/* DB tab */}
+              <div className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                  <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    postgresql://db:5432/orders
+                  </span>
+                </div>
               </div>
-              <span className="font-mono text-[0.75rem] text-[#555555]">
-                syncrabbit
-              </span>
-              <div className="w-[52px]" />
+              {/* UI tab */}
+              <div className="flex flex-1 items-center gap-2.5 rounded-tr-xl bg-[#1a1910] px-4 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                  <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    app.syncrabbit.live
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Demo content: split-screen DB → UI */}
@@ -140,97 +195,65 @@ export default function Hero() {
                       </tr>
                     </thead>
                     <tbody className="font-mono text-[0.8125rem]">
-                      {ORDERS.map((order, i) => (
-                        <tr
-                          key={order.id}
-                          className="border-b border-transparent last:border-0"
-                        >
-                          <td className="py-2.5 pr-4 text-[#555555]">
-                            {order.id}
-                          </td>
-                          <td className="py-2.5 pr-4 text-[#ededed]">
-                            {order.customer}
-                          </td>
-                          <td className="py-2.5 pr-4">
-                            {i === 1 ? (
-                              <motion.span
-                                className="inline-block"
-                                animate={{
-                                  color:
-                                    dbStatus === "completed"
-                                      ? "#ededed"
-                                      : "#888888",
-                                }}
-                                transition={{ duration: 0.3 }}
-                              >
-                                <motion.span
-                                  className="-mx-1 inline-block rounded px-1"
-                                  animate={{
-                                    backgroundColor:
-                                      phase === "db-change"
-                                        ? "rgba(255,255,255,0.1)"
-                                        : "rgba(255,255,255,0)",
-                                  }}
-                                  transition={{ duration: 0.4 }}
+                      <AnimatePresence mode="popLayout">
+                        {displayOrders.map((order) => {
+                          const isActive = order.id === activeRowId && phase === "active";
+                          const isDeleting =
+                            operation === "delete" &&
+                            order.id === "004" &&
+                            phase === "active";
+
+                          return (
+                            <motion.tr
+                              key={order.id}
+                              className="border-b border-transparent last:border-0"
+                              initial={
+                                order.id === "005"
+                                  ? { opacity: 0, height: 0 }
+                                  : false
+                              }
+                              animate={{
+                                opacity: isDeleting ? 0 : 1,
+                                height: isDeleting ? 0 : "auto",
+                                backgroundColor: isActive
+                                  ? shimmerColor
+                                  : noColor,
+                              }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.6 }}
+                              layout
+                            >
+                              <td className="py-2.5 pr-4 text-[#555555]">
+                                {order.id}
+                              </td>
+                              <td className="py-2.5 pr-4 text-[#ededed]">
+                                {order.customer}
+                              </td>
+                              <td className="py-2.5 pr-4">
+                                <span
+                                  className={
+                                    (order.id === "002"
+                                      ? bobStatus
+                                      : order.status) === "completed"
+                                      ? "text-[#ededed]"
+                                      : "text-[#888888]"
+                                  }
                                 >
-                                  {dbStatus}
-                                </motion.span>
-                              </motion.span>
-                            ) : (
-                              <span
-                                className={
-                                  order.status === "completed"
-                                    ? "text-[#ededed]"
-                                    : "text-[#888888]"
-                                }
-                              >
-                                {order.status}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 text-[#888888]">
-                            ${order.total}
-                          </td>
-                        </tr>
-                      ))}
+                                  {order.id === "002"
+                                    ? bobStatus
+                                    : order.status}
+                                </span>
+                              </td>
+                              <td className="py-2.5 text-[#888888]">
+                                ${order.total}
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
+                      </AnimatePresence>
                     </tbody>
                   </table>
                 </div>
-              </div>
-
-              {/* Sync indicator — sits between panels */}
-              <div className="relative hidden items-center justify-center md:flex md:w-0">
-                <AnimatePresence>
-                  {(phase === "syncing" || phase === "db-change") && (
-                    <motion.div
-                      className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-transparent bg-[#211f15]"
-                      initial={{ opacity: 0, scale: 0.5 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.5 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      <motion.svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#FAFAFA"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          duration: 1,
-                          ease: "linear",
-                          repeat: Infinity,
-                        }}
-                      >
-                        <polyline points="23 4 23 10 17 10" />
-                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                      </motion.svg>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
 
               {/* UI Panel */}
@@ -239,68 +262,59 @@ export default function Hero() {
                   React UI
                 </p>
                 <div className="flex flex-col gap-2.5">
-                  {ORDERS.map((order, i) => (
-                    <div
-                      key={order.id}
-                      className="flex items-center justify-between rounded-lg border border-[#2a2820] bg-[#211f15] px-4 py-3"
-                    >
-                      <div>
-                        <p className="text-[0.8125rem] text-[#ededed]">
-                          {order.customer}
-                        </p>
-                        <p className="text-[0.6875rem] text-[#A1A1AA]">
-                          ${order.total}
-                        </p>
-                      </div>
-                      {i === 1 ? (
-                        <motion.span
-                          className="rounded-full bg-[#2a2820] px-2.5 py-1 text-[0.6875rem]"
+                  <AnimatePresence mode="popLayout">
+                    {displayOrders.map((order) => {
+                      const isActive = order.id === activeRowId && phase === "active";
+                      const isDeleting =
+                        operation === "delete" &&
+                        order.id === "004" &&
+                        phase === "active";
+                      const displayStatus =
+                        order.id === "002" ? bobStatus : order.status;
+
+                      return (
+                        <motion.div
+                          key={order.id}
+                          className="flex items-center justify-between rounded-lg border border-[#2a2820] bg-[#211f15] px-4 py-3"
+                          initial={
+                            order.id === "005"
+                              ? { opacity: 0, height: 0 }
+                              : false
+                          }
                           animate={{
-                            color:
-                              uiStatus === "completed" ? "#ededed" : "#888888",
+                            opacity: isDeleting ? 0 : 1,
+                            height: isDeleting ? 0 : "auto",
+                            backgroundColor: isActive
+                              ? shimmerColor
+                              : "rgba(33,31,21,1)",
                           }}
-                          transition={{ duration: 0.3 }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.6 }}
+                          layout
                         >
-                          {uiStatus}
-                        </motion.span>
-                      ) : (
-                        <span
-                          className={`rounded-full bg-[#2a2820] px-2.5 py-1 text-[0.6875rem] ${
-                            order.status === "completed"
-                              ? "text-[#ededed]"
-                              : "text-[#888888]"
-                          }`}
-                        >
-                          {order.status}
-                        </span>
-                      )}
-                    </div>
-                  ))}
+                          <div>
+                            <p className="text-[0.8125rem] text-[#ededed]">
+                              {order.customer}
+                            </p>
+                            <p className="text-[0.6875rem] text-[#A1A1AA]">
+                              ${order.total}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full bg-[#2a2820] px-2.5 py-1 text-[0.6875rem] ${
+                              displayStatus === "completed"
+                                ? "text-[#ededed]"
+                                : "text-[#888888]"
+                            }`}
+                          >
+                            {displayStatus}
+                          </span>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
                 </div>
               </div>
-            </div>
-
-            {/* Bottom status bar */}
-            <div className="flex items-center justify-between border-t border-[#2a2820] px-4 py-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    phase === "syncing" || phase === "db-change"
-                      ? "bg-[#FAFAFA]"
-                      : "bg-[#3a3830]"
-                  } transition-colors`}
-                />
-                <span className="font-mono text-[0.6875rem] text-[#555555]">
-                  {phase === "syncing" || phase === "db-change"
-                    ? "syncing..."
-                    : phase === "ui-update" || phase === "hold"
-                      ? "synced"
-                      : "watching"}
-                </span>
-              </div>
-              <span className="font-mono text-[0.6875rem] text-[#555555]">
-                latency: &lt;8ms
-              </span>
             </div>
           </div>
         </FadeInUp>
