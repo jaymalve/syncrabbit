@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { NAV_LINKS } from "@/lib/constants";
 
 export default function Navbar() {
@@ -17,14 +18,15 @@ export default function Navbar() {
     <nav
       className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${
         scrolled
-          ? "border-b border-transparent bg-[#fffee3]/90 backdrop-blur-md"
+          ? "border-b border-[#2a2820] bg-[#1a1910]/90 backdrop-blur-md"
           : "border-b border-transparent bg-transparent"
       }`}
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-4">
-        {/* Wordmark */}
-        <a href="#" className="font-mono text-[1rem] font-medium text-[#0f0f10]">
-          syncrabbit
+        {/* Logo + Wordmark */}
+        <a href="#" className="flex items-center gap-2">
+          <Image src="/syncrabbit-white.png" alt="syncrabbit" width={36} height={36} priority className="h-9 w-9" />
+          <span className="text-[1rem] font-medium text-[#FAFAFA]">syncrabbit</span>
         </a>
 
         {/* Desktop nav */}
@@ -33,7 +35,7 @@ export default function Navbar() {
             <a
               key={link.label}
               href={link.href}
-              className="text-sm text-[#52525b] transition-colors hover:text-[#0f0f10]"
+              className="text-sm text-[#A1A1AA] transition-colors"
             >
               {link.label}
             </a>
@@ -43,7 +45,7 @@ export default function Navbar() {
         {/* CTA */}
         <a
           href="#"
-          className="hidden rounded-full bg-[#0f0f10] px-5 py-2 text-sm font-medium text-[#fffee3] transition-opacity hover:opacity-90 md:inline-block"
+          className="hidden rounded-full bg-[#FAFAFA] px-5 py-2 text-sm font-medium text-[#1a1910] transition-all  md:inline-block"
         >
           Get Started
         </a>
@@ -55,17 +57,17 @@ export default function Navbar() {
           aria-label="Toggle menu"
         >
           <span
-            className={`block h-[1.5px] w-5 bg-[#0f0f10] transition-transform ${
+            className={`block h-[1.5px] w-5 bg-[#FAFAFA] transition-transform ${
               menuOpen ? "translate-y-[5px] rotate-45" : ""
             }`}
           />
           <span
-            className={`block h-[1.5px] w-5 bg-[#0f0f10] transition-opacity ${
+            className={`block h-[1.5px] w-5 bg-[#FAFAFA] transition-opacity ${
               menuOpen ? "opacity-0" : ""
             }`}
           />
           <span
-className={`block h-[1.5px] w-5 bg-[#0f0f10] transition-transform ${
+className={`block h-[1.5px] w-5 bg-[#FAFAFA] transition-transform ${
             menuOpen ? "-translate-y-[5px] -rotate-45" : ""
           }`}
           />
@@ -74,21 +76,21 @@ className={`block h-[1.5px] w-5 bg-[#0f0f10] transition-transform ${
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="border-t border-transparent bg-[#fffee3]/95 px-6 py-6 backdrop-blur-md md:hidden">
+        <div className="border-t border-[#2a2820] bg-[#1a1910]/95 px-6 py-6 backdrop-blur-md md:hidden">
           <div className="flex flex-col gap-4">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className="text-sm text-[#52525b] transition-colors hover:text-[#0f0f10]"
+                className="text-sm text-[#A1A1AA] transition-colors"
               >
                 {link.label}
               </a>
             ))}
             <a
               href="#"
-              className="mt-2 inline-block rounded-full bg-[#0f0f10] px-5 py-2 text-center text-sm font-medium text-[#fffee3]"
+              className="mt-2 inline-block rounded-full bg-[#FAFAFA] px-5 py-2 text-center text-sm font-medium text-[#1a1910] "
             >
               Get Started
             </a>

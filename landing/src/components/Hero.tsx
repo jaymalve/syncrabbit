@@ -58,27 +58,18 @@ export default function Hero() {
 
   return (
     <section className="relative overflow-hidden px-6 pt-[140px] pb-[120px] md:pt-[180px] md:pb-[160px]">
-      {/* Subtle radial glow */}
-      <div
-        className="pointer-events-none absolute top-0 left-0 h-[600px] w-[800px] -translate-x-1/4"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, rgba(52,211,153,0.03) 0%, transparent 70%)",
-        }}
-      />
-
       <div className="relative mx-auto max-w-[1400px]">
         {/* Left-aligned tagline + CTA */}
         <FadeInUp>
-          <h1 className="max-w-[700px] text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0f0f10] md:text-[3.5rem]">
-            Built to keep your database
+          <h1 className="max-w-[800px] text-[2rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#FAFAFA] md:text-[3rem]">
+            Postgres to React in milliseconds.
             <br />
-            and UI perfectly in sync.
+            Zero boilerplate.
           </h1>
         </FadeInUp>
 
         <FadeInUp delay={0.1}>
-          <p className="mt-5 max-w-[480px] text-[1rem] leading-relaxed text-[#52525b] md:text-[1.15rem]">
+          <p className="mt-5 max-w-[480px] text-[1rem] leading-relaxed text-[#A1A1AA] md:text-[1.15rem]">
             Real-time sync for PostgreSQL. No backend changes, no polling, no
             WebSocket boilerplate. Just React hooks that stay alive.
           </p>
@@ -88,7 +79,7 @@ export default function Hero() {
           <div className="mt-8">
             <a
               href="#"
-              className="inline-flex items-center gap-2 rounded-full bg-[#0f0f10] px-7 py-3 text-sm font-medium text-[#fffee3] transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-full bg-[#FAFAFA] px-7 py-3 text-sm font-medium text-[#13130a] transition-opacity"
             >
               Get Started
               <svg
@@ -109,13 +100,13 @@ export default function Hero() {
 
         {/* Demo window — Cursor-style large embedded app preview */}
         <FadeInUp delay={0.3}>
-          <div className="mt-16 overflow-hidden rounded-xl border border-transparent bg-[#0e0e0e] md:mt-20">
+          <div className="mt-16 overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] md:mt-20">
             {/* Window title bar */}
-            <div className="flex items-center justify-between border-b border-transparent bg-[#111111] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-[#2a2820] bg-[#211f15] px-4 py-3">
               <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#333333]" />
-                <span className="h-3 w-3 rounded-full bg-[#333333]" />
-                <span className="h-3 w-3 rounded-full bg-[#333333]" />
+                <span className="h-3 w-3 rounded-full bg-[#3a3830]" />
+                <span className="h-3 w-3 rounded-full bg-[#3a3830]" />
+                <span className="h-3 w-3 rounded-full bg-[#3a3830]" />
               </div>
               <span className="font-mono text-[0.75rem] text-[#555555]">
                 syncrabbit
@@ -126,7 +117,7 @@ export default function Hero() {
             {/* Demo content: split-screen DB → UI */}
             <div className="flex flex-col md:flex-row">
               {/* Database Panel */}
-              <div className="flex-1 border-b border-transparent p-5 md:border-b-0 md:border-r md:p-6">
+              <div className="flex-1 border-b border-[#2a2820] p-5 md:border-b-0 md:border-r md:p-6">
                 <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
                   PostgreSQL
                 </p>
@@ -177,8 +168,8 @@ export default function Hero() {
                                   animate={{
                                     backgroundColor:
                                       phase === "db-change"
-                                        ? "rgba(52,211,153,0.12)"
-                                        : "rgba(52,211,153,0)",
+                                        ? "rgba(255,255,255,0.1)"
+                                        : "rgba(255,255,255,0)",
                                   }}
                                   transition={{ duration: 0.4 }}
                                 >
@@ -212,7 +203,7 @@ export default function Hero() {
                 <AnimatePresence>
                   {(phase === "syncing" || phase === "db-change") && (
                     <motion.div
-                      className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-transparent bg-[#111111]"
+                      className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-transparent bg-[#211f15]"
                       initial={{ opacity: 0, scale: 0.5 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.5 }}
@@ -223,7 +214,7 @@ export default function Hero() {
                         height="12"
                         viewBox="0 0 24 24"
                         fill="none"
-                        stroke="#34D399"
+                        stroke="#FAFAFA"
                         strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -251,19 +242,19 @@ export default function Hero() {
                   {ORDERS.map((order, i) => (
                     <div
                       key={order.id}
-                      className="flex items-center justify-between rounded-lg border border-transparent bg-[#0a0a0a] px-4 py-3"
+                      className="flex items-center justify-between rounded-lg border border-[#2a2820] bg-[#211f15] px-4 py-3"
                     >
                       <div>
                         <p className="text-[0.8125rem] text-[#ededed]">
                           {order.customer}
                         </p>
-                        <p className="text-[0.6875rem] text-[#555555]">
+                        <p className="text-[0.6875rem] text-[#A1A1AA]">
                           ${order.total}
                         </p>
                       </div>
                       {i === 1 ? (
                         <motion.span
-                          className="rounded-full bg-[#1a1a1a] px-2.5 py-1 text-[0.6875rem]"
+                          className="rounded-full bg-[#2a2820] px-2.5 py-1 text-[0.6875rem]"
                           animate={{
                             color:
                               uiStatus === "completed" ? "#ededed" : "#888888",
@@ -274,7 +265,7 @@ export default function Hero() {
                         </motion.span>
                       ) : (
                         <span
-                          className={`rounded-full bg-[#1a1a1a] px-2.5 py-1 text-[0.6875rem] ${
+                          className={`rounded-full bg-[#2a2820] px-2.5 py-1 text-[0.6875rem] ${
                             order.status === "completed"
                               ? "text-[#ededed]"
                               : "text-[#888888]"
@@ -290,13 +281,13 @@ export default function Hero() {
             </div>
 
             {/* Bottom status bar */}
-            <div className="flex items-center justify-between border-t border-transparent px-4 py-2">
+            <div className="flex items-center justify-between border-t border-[#2a2820] px-4 py-2">
               <div className="flex items-center gap-2">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     phase === "syncing" || phase === "db-change"
-                      ? "bg-[#34D399]"
-                      : "bg-[#333333]"
+                      ? "bg-[#FAFAFA]"
+                      : "bg-[#3a3830]"
                   } transition-colors`}
                 />
                 <span className="font-mono text-[0.6875rem] text-[#555555]">
