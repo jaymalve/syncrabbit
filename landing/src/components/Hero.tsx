@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 import FadeInUp from "./FadeInUp";
 
 const BASE_ORDERS = [
@@ -138,7 +139,22 @@ export default function Hero() {
 
         {/* Demo window */}
         <FadeInUp delay={0.3}>
-          <div className="mt-16 overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] md:mt-20">
+          <div className="relative mt-16 md:mt-20">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[-16%] -top-20 -bottom-16 z-0 overflow-hidden md:inset-x-[-12%] md:-top-28 md:-bottom-20 lg:inset-x-[-10%] lg:-top-32 lg:-bottom-24"
+            >
+              <Image
+                src="/hero-backdrop.png"
+                alt=""
+                fill
+                sizes="(min-width: 1280px) 1200px, (min-width: 768px) 92vw, 110vw"
+                className="object-cover object-center"
+                priority
+              />
+            </div>
+
+            <div className="relative z-10 overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
             {/* Safari-style tabs */}
             <div className="flex border-b border-[#2a2820]">
               {/* DB tab */}
@@ -326,6 +342,7 @@ export default function Hero() {
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </FadeInUp>
       </div>
