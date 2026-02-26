@@ -3,7 +3,7 @@ name: Release PR
 on:
   push:
     branches:
-      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -77,7 +77,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git checkout -B changeset-release/main
+          git checkout -B changeset-release/master
           npm run release:version
 
           if git diff --quiet; then
@@ -87,11 +87,11 @@ jobs:
 
           git add -A
           git commit -m "chore(release): version packages"
-          git push --force origin changeset-release/main
+          git push --force origin changeset-release/master
 
           PR_NUMBER=$(gh pr list \
             --base main \
-            --head changeset-release/main \
+            --head changeset-release/master \
             --state open \
             --json number \
             --jq '.[0].number')
@@ -103,7 +103,7 @@ jobs:
           else
             gh pr create \
               --base main \
-              --head changeset-release/main \
+              --head changeset-release/master \
               --title "chore(release): version packages" \
               --body "Automated release PR generated from pending changesets."
           fi
