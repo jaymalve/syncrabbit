@@ -156,8 +156,8 @@ export default function Hero() {
 
             <div className="relative z-10 px-3 py-4 md:px-8 md:py-10 lg:px-12 lg:py-12">
               <div className="mx-auto max-w-[940px] overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
-                {/* Safari-style tabs */}
-                <div className="flex border-b border-[#2a2820]">
+                {/* Safari-style tabs (desktop: single bar; mobile: per-panel bars below) */}
+                <div className="hidden border-b border-[#2a2820] md:flex">
               {/* DB tab */}
               <div className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
                 <div className="flex items-center gap-1.5">
@@ -188,6 +188,19 @@ export default function Hero() {
 
             {/* Demo content: split-screen DB → UI */}
             <div className="flex flex-col md:flex-row">
+              {/* Mobile: window title bar for DB (only when stacked) */}
+              <div className="flex md:hidden items-center gap-2.5 rounded-t-xl border-b border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                  <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    postgresql://db:5432/orders
+                  </span>
+                </div>
+              </div>
               {/* Database Panel */}
               <div className="flex min-h-[350px] flex-1 flex-col border-b border-[#2a2820] p-5 md:min-h-[372px] md:border-b-0 md:border-r md:p-6">
                 <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
@@ -277,6 +290,19 @@ export default function Hero() {
                 </div>
               </div>
 
+              {/* Mobile: window title bar for React UI (only when stacked) */}
+              <div className="flex md:hidden items-center gap-2.5 border-b border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                  <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                  <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    app.syncrabbit.live
+                  </span>
+                </div>
+              </div>
               {/* UI Panel */}
               <div className="flex min-h-[350px] flex-1 flex-col p-5 md:min-h-[372px] md:p-6">
                 <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
