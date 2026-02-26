@@ -1,6 +1,6 @@
 {
   "name": "@syncrabbit/react",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "React SDK for syncrabbit — reactive database subscriptions",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -12,7 +12,9 @@
       "require": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",

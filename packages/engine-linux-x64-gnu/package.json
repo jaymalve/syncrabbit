@@ -1,9 +1,15 @@
 {
   "name": "@syncrabbit/engine-linux-x64-gnu",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "SyncRabbit engine binary for Linux x64 (GNU)",
-  "os": ["linux"],
-  "cpu": ["x64"],
-  "files": ["bin/syncrabbit-engine"],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/syncrabbit-engine"
+  ],
   "license": "MIT"
 }
