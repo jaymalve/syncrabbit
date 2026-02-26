@@ -3,6 +3,10 @@ name = "syncrabbit-server"
 version = "0.1.0"
 edition = "2021"
 
+[[bin]]
+name = "syncrabbit-engine"
+path = "src/main.rs"
+
 [dependencies]
 syncrabbit-core = { path = "../core" }
 syncrabbit-engine = { path = "../engine" }

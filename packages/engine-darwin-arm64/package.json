@@ -1,0 +1,9 @@
+{
+  "name": "@syncrabbit/engine-darwin-arm64",
+  "version": "0.1.0",
+  "description": "SyncRabbit engine binary for macOS ARM64 (Apple Silicon)",
+  "os": ["darwin"],
+  "cpu": ["arm64"],
+  "files": ["bin/syncrabbit-engine"],
+  "license": "MIT"
+}

@@ -1,57 +1,29 @@
-import path from "path";
 import chalk from "chalk";
 import dotenv from "dotenv";
 import inquirer from "inquirer";
-import { apiCall } from "../api.js";
-import {
-  loadCredentials,
-  loadProjectConfig,
-  saveProjectConfig,
-} from "../config.js";
-
-interface CreateProjectResponse {
-  project_id: string;
-  url: string;
-}
-
-interface InitProjectResponse {
-  ok: boolean;
-  checks: Array<{ check: string; passed: boolean; message: string }>;
-}
+import { execFileSync } from "child_process";
+import { getEnginePath } from "@syncrabbit/engine-core";
+import { saveLocalConfig, loadLocalConfig } from "../config.js";
 
 export async function initCommand(): Promise<void> {
-  // 1. Load credentials
-  const creds = loadCredentials();
-  if (!creds) {
-    console.error(
-      chalk.red("Not logged in. Run `syncrabbit login` or `syncrabbit register` first.")
-    );
-    process.exit(1);
-  }
-
-  // 2. Check for existing project
-  const existing = loadProjectConfig();
+  // 1. Check for existing config
+  const existing = loadLocalConfig();
   if (existing) {
-    console.log(
-      chalk.yellow(`Project already initialized: ${existing.projectId}`)
-    );
-    console.log(chalk.yellow(`URL: ${existing.url}`));
+    console.log(chalk.yellow("SyncRabbit is already initialized for this project."));
 
     const { overwrite } = await inquirer.prompt([
       {
         type: "confirm",
         name: "overwrite",
-        message: "Re-initialize with a new project?",
+        message: "Re-initialize?",
         default: false,
       },
     ]);
 
-    if (!overwrite) {
-      return;
-    }
+    if (!overwrite) return;
   }
 
-  // 3. Load DATABASE_URL from .env
+  // 2. Load DATABASE_URL from .env
   dotenv.config();
   let databaseUrl = process.env.DATABASE_URL;
 
@@ -68,63 +40,52 @@ export async function initCommand(): Promise<void> {
     databaseUrl = answer.databaseUrl;
   }
 
-  const projectName = path.basename(process.cwd());
-
-  console.log(chalk.blue("\nCreating project..."));
+  const slotName = "syncrabbit_slot";
+  const publicationName = "syncrabbit_pub";
+  const enginePath = getEnginePath();
 
   try {
-    // 4. Create project
-    const project = await apiCall<CreateProjectResponse>(
-      creds.apiUrl,
-      "/api/projects",
-      {
-        method: "POST",
-        body: { name: projectName, database_url: databaseUrl },
-        token: creds.token,
-      }
-    );
-
-    console.log(chalk.green(`  Project created: ${project.project_id}`));
-
-    // 5. Initialize (create replication slot + publication)
-    console.log(chalk.blue("Initializing database..."));
-
-    const initResult = await apiCall<InitProjectResponse>(
-      creds.apiUrl,
-      `/api/projects/${project.project_id}/init`,
-      {
-        method: "POST",
-        token: creds.token,
-      }
-    );
-
-    for (const check of initResult.checks) {
-      const icon = check.passed ? chalk.green("PASS") : chalk.red("FAIL");
-      console.log(`  [${icon}] ${check.check}: ${check.message}`);
-    }
-
-    if (!initResult.ok) {
-      console.error(
-        chalk.red("\nInitialization failed. Fix the issues above and re-run `syncrabbit init`.")
-      );
-      process.exit(1);
-    }
-
-    // 6. Save project config
-    saveProjectConfig({
-      projectId: project.project_id,
-      url: project.url,
-      apiUrl: creds.apiUrl,
+    // 3. Run preflight checks
+    console.log(chalk.blue("\nRunning preflight checks..."));
+    execFileSync(enginePath, ["check", "--database-url", databaseUrl!], {
+      stdio: "inherit",
     });
 
-    // 7. Print success
-    console.log(chalk.green("\nYour syncrabbit project is ready!\n"));
-    console.log("Add to your React app:\n");
-    console.log(
-      chalk.cyan(`  <SyncRabbitProvider url="${project.url}">`)
+    // 4. Create replication slot + publication
+    console.log(chalk.blue("\nInitializing database..."));
+    execFileSync(
+      enginePath,
+      [
+        "init",
+        "--database-url",
+        databaseUrl!,
+        "--slot-name",
+        slotName,
+        "--publication-name",
+        publicationName,
+      ],
+      { stdio: "inherit" }
     );
+
+    // 5. Save local config
+    saveLocalConfig({
+      databaseUrl: databaseUrl!,
+      slotName,
+      publicationName,
+    });
+
+    // 6. Print success
+    console.log(chalk.green("\nSyncRabbit initialized!\n"));
+    console.log("Add to your app:\n");
+    console.log(chalk.cyan("  npm install @syncrabbit/react @syncrabbit/node\n"));
+    console.log(chalk.cyan("  // Next.js — app/layout.tsx"));
+    console.log(chalk.cyan("  import { getSyncRabbitUrl } from '@syncrabbit/react/server';"));
+    console.log(chalk.cyan("  const wsUrl = await getSyncRabbitUrl();"));
+    console.log(chalk.cyan("  <SyncRabbitProvider url={wsUrl}>"));
     console.log(chalk.cyan("    <App />"));
     console.log(chalk.cyan("  </SyncRabbitProvider>\n"));
+    console.log("Or start the engine manually for development:\n");
+    console.log(chalk.cyan("  npx syncrabbit dev\n"));
   } catch (err) {
     console.error(chalk.red(`\nFailed: ${(err as Error).message}`));
     process.exit(1);

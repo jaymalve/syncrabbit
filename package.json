@@ -1,0 +1,11 @@
+{
+  "name": "syncrabbit",
+  "private": true,
+  "workspaces": [
+    "packages/engine-core",
+    "packages/node-sdk",
+    "packages/react-sdk",
+    "packages/nextjs-sdk",
+    "cli"
+  ]
+}
