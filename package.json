@@ -1,7 +1,15 @@
 {
   "name": "syncrabbit",
   "private": true,
+  "scripts": {
+    "build:packages": "npm run --workspaces --if-present build",
+    "test:release": "npm run --workspaces --if-present typecheck",
+    "release:version": "npx @changesets/cli@2.29.7 version",
+    "release:publish": "npx @changesets/cli@2.29.7 publish"
+  },
   "workspaces": [
+    "packages/engine-darwin-arm64",
+    "packages/engine-linux-x64-gnu",
     "packages/engine-core",
     "packages/node-sdk",
     "packages/react-sdk",

@@ -1,0 +1,109 @@
+name: Publish Packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build_engine:
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-14
+            npm_pkg: engine-darwin-arm64
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            npm_pkg: engine-linux-x64-gnu
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        shell: bash
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+            source "$HOME/.cargo/env"
+          fi
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+
+      - name: Build engine binary
+        run: cargo build --release --target ${{ matrix.target }} -p syncrabbit-server
+
+      - name: Prepare package payload
+        run: |
+          mkdir -p ../packages/${{ matrix.npm_pkg }}/bin
+          cp target/${{ matrix.target }}/release/syncrabbit-engine ../packages/${{ matrix.npm_pkg }}/bin/syncrabbit-engine
+          chmod +x ../packages/${{ matrix.npm_pkg }}/bin/syncrabbit-engine
+          test -x ../packages/${{ matrix.npm_pkg }}/bin/syncrabbit-engine
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.npm_pkg }}
+          path: packages/${{ matrix.npm_pkg }}/
+
+  publish:
+    needs: build_engine
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --force
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Copy engine binaries into packages
+        run: |
+          cp -r artifacts/engine-darwin-arm64/* packages/engine-darwin-arm64/
+          cp -r artifacts/engine-linux-x64-gnu/* packages/engine-linux-x64-gnu/
+
+      - name: Verify engine binaries are executable
+        run: |
+          test -x packages/engine-darwin-arm64/bin/syncrabbit-engine
+          test -x packages/engine-linux-x64-gnu/bin/syncrabbit-engine
+
+      - name: Build packages
+        run: npm run build:packages
+
+      - name: Typecheck packages
+        run: npm run test:release
+
+      - name: Publish changed packages to npm
+        env:
+          NPM_CONFIG_PROVENANCE: "true"
+        run: npm run release:publish
