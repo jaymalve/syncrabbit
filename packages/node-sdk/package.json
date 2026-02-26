@@ -1,6 +1,6 @@
 {
   "name": "@syncrabbit/node",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "SyncRabbit Node.js SDK — transparently manages the embedded CDC engine",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -12,14 +12,16 @@
       "require": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@syncrabbit/engine-core": "0.1.0"
+    "@syncrabbit/engine-core": "1.0.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
