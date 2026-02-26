@@ -90,7 +90,7 @@ jobs:
           git push --force origin changeset-release/master
 
           PR_NUMBER=$(gh pr list \
-            --base main \
+            --base master \
             --head changeset-release/master \
             --state open \
             --json number \
@@ -102,7 +102,7 @@ jobs:
               --body "Automated release PR generated from pending changesets."
           else
             gh pr create \
-              --base main \
+              --base master \
               --head changeset-release/master \
               --title "chore(release): version packages" \
               --body "Automated release PR generated from pending changesets."
