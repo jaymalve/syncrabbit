@@ -1,0 +1,31 @@
+{
+  "name": "@syncrabbit/engine-core",
+  "version": "0.1.0",
+  "description": "Platform-specific binary resolver for the SyncRabbit engine",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "optionalDependencies": {
+    "@syncrabbit/engine-darwin-arm64": "0.1.0",
+    "@syncrabbit/engine-linux-x64-gnu": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.3.0"
+  },
+  "license": "MIT"
+}
