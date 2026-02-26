@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.0.0/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    [
+      "@syncrabbit/engine-darwin-arm64",
+      "@syncrabbit/engine-linux-x64-gnu",
+      "@syncrabbit/engine-core",
+      "@syncrabbit/node",
+      "@syncrabbit/react",
+      "@syncrabbit/nextjs",
+      "@syncrabbit/cli"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": []
+}

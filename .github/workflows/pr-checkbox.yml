@@ -1,0 +1,52 @@
+name: PR Checklist Gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-checklist-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  require_changeset_checkbox:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required PR checkbox is checked
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.pull_request.body || "";
+            const requiredText = "If this PR changes a publishable package, I added a changeset in `.changeset/`";
+            const checked = new RegExp(`^-\\s*\\[(x|X)\\]\\s*${requiredText.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}$`, "m");
+
+            const files = await github.paginate(
+              github.rest.pulls.listFiles,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.payload.pull_request.number,
+                per_page: 100
+              }
+            );
+
+            const requiresChangeset = files.some((file) =>
+              file.filename.startsWith("packages/") ||
+              file.filename.startsWith("infra/")
+            );
+
+            if (!requiresChangeset) {
+              core.info("No publishable package files changed. Skipping checkbox enforcement.");
+              return;
+            }
+
+            if (!checked.test(body)) {
+              core.setFailed(
+                "Required checkbox is not checked. Edit the PR description and check: " +
+                "\"If this PR changes a publishable package, I added a changeset in .changeset/.\""
+              );
+            }
