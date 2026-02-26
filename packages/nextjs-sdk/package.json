@@ -1,6 +1,6 @@
 {
   "name": "@syncrabbit/nextjs",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "SyncRabbit for Next.js — real-time database sync with zero config",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -17,15 +17,17 @@
       "require": "./dist/server.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@syncrabbit/react": "0.1.0",
-    "@syncrabbit/node": "0.1.0"
+    "@syncrabbit/react": "1.0.0",
+    "@syncrabbit/node": "1.0.0"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
