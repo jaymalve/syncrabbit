@@ -1,0 +1,5 @@
+{
+  "databaseUrl": "postgresql://postgres:test@localhost:5434/syncrabbit_test",
+  "slotName": "syncrabbit_slot",
+  "publicationName": "syncrabbit_pub"
+}

@@ -1,94 +1,140 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
+import Image from "next/image";
 import FadeInUp from "./FadeInUp";
 
-const ORDERS = [
-  { id: "001", customer: "Alice Chen", status: "completed", total: "249.00" },
-  { id: "002", customer: "Bob Park", status: "pending", total: "89.50" },
-  { id: "003", customer: "Carol Davis", status: "completed", total: "412.00" },
-  { id: "004", customer: "Dan Lee", status: "active", total: "67.25" },
+type TaskStatus = "todo" | "in_progress" | "done";
+
+interface Task {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  assignee: string;
+}
+
+const BASE_TASKS: Task[] = [
+  { id: "1", title: "Design system", status: "done", assignee: "AC" },
+  { id: "2", title: "Auth flow", status: "in_progress", assignee: "BP" },
+  { id: "3", title: "API endpoints", status: "todo", assignee: "CD" },
+  { id: "4", title: "Landing page", status: "todo", assignee: "DL" },
+  { id: "5", title: "Setup CI/CD", status: "in_progress", assignee: "EZ" },
 ];
 
-type Phase = "idle" | "db-change" | "syncing" | "ui-update" | "hold";
+const INSERT_TASK: Task = {
+  id: "6",
+  title: "Write tests",
+  status: "todo",
+  assignee: "FW",
+};
+
+type Operation = "move" | "complete" | "insert";
+type Phase = "idle" | "active" | "hold";
+
+const OPERATIONS: Operation[] = ["move", "complete", "insert"];
+
+const COLUMNS: { key: TaskStatus; label: string }[] = [
+  { key: "todo", label: "To Do" },
+  { key: "in_progress", label: "In Progress" },
+  { key: "done", label: "Done" },
+];
+
+const SHIMMER_COLORS: Record<Operation, string> = {
+  move: "rgba(234,179,8,0.10)",
+  complete: "rgba(234,179,8,0.10)",
+  insert: "rgba(34,197,94,0.10)",
+};
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "todo",
+  in_progress: "in_progress",
+  done: "done",
+};
 
 export default function Hero() {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [dbStatus, setDbStatus] = useState("pending");
-  const [uiStatus, setUiStatus] = useState("pending");
+  const [opIndex, setOpIndex] = useState(0);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const runCycle = useCallback(() => {
+  const operation = OPERATIONS[opIndex % 3];
+
+  const displayTasks = useMemo(() => {
+    if (operation === "insert" && phase !== "idle") {
+      return [...BASE_TASKS, INSERT_TASK];
+    }
+    return BASE_TASKS;
+  }, [operation, phase]);
+
+  const getDisplayStatus = useCallback(
+    (task: Task): TaskStatus => {
+      if (operation === "move" && task.id === "3" && phase !== "idle")
+        return "in_progress";
+      if (operation === "complete" && task.id === "5" && phase !== "idle")
+        return "done";
+      return task.status;
+    },
+    [operation, phase],
+  );
+
+  const displayTasksWithStatus = useMemo(
+    () =>
+      displayTasks.map((t) => ({ ...t, displayStatus: getDisplayStatus(t) })),
+    [displayTasks, getDisplayStatus],
+  );
+
+  const runCycle = useCallback((index: number) => {
+    timersRef.current.forEach(clearTimeout);
+
+    setOpIndex(index);
     setPhase("idle");
-    setDbStatus("pending");
-    setUiStatus("pending");
 
     const t1 = setTimeout(() => {
-      setPhase("db-change");
-      setDbStatus("completed");
-    }, 1500);
+      setPhase("active");
+    }, 1100);
 
     const t2 = setTimeout(() => {
-      setPhase("syncing");
-    }, 2200);
-
-    const t3 = setTimeout(() => {
-      setPhase("ui-update");
-      setUiStatus("completed");
-    }, 3200);
-
-    const t4 = setTimeout(() => {
       setPhase("hold");
-    }, 3800);
+    }, 1750);
 
-    return [t1, t2, t3, t4];
+    timersRef.current = [t1, t2];
   }, []);
 
   useEffect(() => {
-    let timers = runCycle();
+    let currentIndex = 0;
+    runCycle(currentIndex);
+
     const interval = setInterval(() => {
-      timers.forEach(clearTimeout);
-      timers = runCycle();
-    }, 6500);
+      currentIndex = (currentIndex + 1) % 3;
+      runCycle(currentIndex);
+    }, 3500);
+
     return () => {
-      timers.forEach(clearTimeout);
+      timersRef.current.forEach(clearTimeout);
       clearInterval(interval);
     };
   }, [runCycle]);
 
+  const shimmerColor = SHIMMER_COLORS[operation];
+  const noColor = "rgba(0,0,0,0)";
+
+  const activeRowId =
+    operation === "move" ? "3" : operation === "complete" ? "5" : "6";
+
   return (
-    <section className="relative overflow-hidden px-6 pt-[140px] pb-[120px] md:pt-[180px] md:pb-[160px]">
-      {/* Subtle radial glow */}
-      <div
-        className="pointer-events-none absolute top-0 left-0 h-[600px] w-[800px] -translate-x-1/4"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, rgba(52,211,153,0.03) 0%, transparent 70%)",
-        }}
-      />
-
-      <div className="relative mx-auto max-w-[1400px]">
-        {/* Left-aligned tagline + CTA */}
+    <section className="relative overflow-hidden px-6 pt-[100px] pb-[120px] md:px-12 md:pt-[130px] md:pb-[160px] lg:px-20">
+      <div className="relative mx-auto max-w-[1200px]">
         <FadeInUp>
-          <h1 className="max-w-[700px] text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0f0f10] md:text-[3.5rem]">
-            Built to keep your database
-            <br />
-            and UI perfectly in sync.
+          <h1 className="text-[1.3rem] font-medium tracking-tighter text-[#FAFAFA] md:text-[1.8rem] font-normal leading-[1.1]">
+            The easiest real-time you&apos;ll ever ship.
           </h1>
-        </FadeInUp>
-
-        <FadeInUp delay={0.1}>
-          <p className="mt-5 max-w-[480px] text-[1rem] leading-relaxed text-[#52525b] md:text-[1.15rem]">
-            Real-time sync for PostgreSQL. No backend changes, no polling, no
-            WebSocket boilerplate. Just React hooks that stay alive.
-          </p>
         </FadeInUp>
 
         <FadeInUp delay={0.2}>
           <div className="mt-8">
             <a
               href="#"
-              className="inline-flex items-center gap-2 rounded-full bg-[#0f0f10] px-7 py-3 text-sm font-medium text-[#fffee3] transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-full bg-[#FAFAFA] px-5 py-2 text-sm font-medium text-[#13130a] transition-opacity"
             >
               Get Started
               <svg
@@ -107,209 +153,264 @@ export default function Hero() {
           </div>
         </FadeInUp>
 
-        {/* Demo window — Cursor-style large embedded app preview */}
+        {/* Demo window */}
         <FadeInUp delay={0.3}>
-          <div className="mt-16 overflow-hidden rounded-xl border border-transparent bg-[#0e0e0e] md:mt-20">
-            {/* Window title bar */}
-            <div className="flex items-center justify-between border-b border-transparent bg-[#111111] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#333333]" />
-                <span className="h-3 w-3 rounded-full bg-[#333333]" />
-                <span className="h-3 w-3 rounded-full bg-[#333333]" />
-              </div>
-              <span className="font-mono text-[0.75rem] text-[#555555]">
-                syncrabbit
-              </span>
-              <div className="w-[52px]" />
+          <div className="relative mt-16 overflow-hidden rounded-2xl border border-[#d7d8d3]/70 md:mt-20">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+            >
+              <Image
+                src="/hero-backdrop.png"
+                alt=""
+                fill
+                sizes="(min-width: 1280px) 1200px, 100vw"
+                className="object-cover object-center"
+                priority
+              />
             </div>
 
-            {/* Demo content: split-screen DB → UI */}
-            <div className="flex flex-col md:flex-row">
-              {/* Database Panel */}
-              <div className="flex-1 border-b border-transparent p-5 md:border-b-0 md:border-r md:p-6">
-                <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
-                  PostgreSQL
-                </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[0.8125rem]">
-                    <thead>
-                      <tr className="border-b border-transparent">
-                        <th className="pb-2 pr-4 font-medium text-[#555555]">
-                          id
-                        </th>
-                        <th className="pb-2 pr-4 font-medium text-[#555555]">
-                          customer
-                        </th>
-                        <th className="pb-2 pr-4 font-medium text-[#555555]">
-                          status
-                        </th>
-                        <th className="pb-2 font-medium text-[#555555]">
-                          total
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono text-[0.8125rem]">
-                      {ORDERS.map((order, i) => (
-                        <tr
-                          key={order.id}
-                          className="border-b border-transparent last:border-0"
-                        >
-                          <td className="py-2.5 pr-4 text-[#555555]">
-                            {order.id}
-                          </td>
-                          <td className="py-2.5 pr-4 text-[#ededed]">
-                            {order.customer}
-                          </td>
-                          <td className="py-2.5 pr-4">
-                            {i === 1 ? (
-                              <motion.span
-                                className="inline-block"
-                                animate={{
-                                  color:
-                                    dbStatus === "completed"
-                                      ? "#ededed"
-                                      : "#888888",
-                                }}
-                                transition={{ duration: 0.3 }}
-                              >
-                                <motion.span
-                                  className="-mx-1 inline-block rounded px-1"
-                                  animate={{
-                                    backgroundColor:
-                                      phase === "db-change"
-                                        ? "rgba(52,211,153,0.12)"
-                                        : "rgba(52,211,153,0)",
-                                  }}
-                                  transition={{ duration: 0.4 }}
-                                >
-                                  {dbStatus}
-                                </motion.span>
-                              </motion.span>
-                            ) : (
-                              <span
-                                className={
-                                  order.status === "completed"
-                                    ? "text-[#ededed]"
-                                    : "text-[#888888]"
-                                }
-                              >
-                                {order.status}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 text-[#888888]">
-                            ${order.total}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Sync indicator — sits between panels */}
-              <div className="relative hidden items-center justify-center md:flex md:w-0">
-                <AnimatePresence>
-                  {(phase === "syncing" || phase === "db-change") && (
-                    <motion.div
-                      className="absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-transparent bg-[#111111]"
-                      initial={{ opacity: 0, scale: 0.5 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.5 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      <motion.svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#34D399"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          duration: 1,
-                          ease: "linear",
-                          repeat: Infinity,
-                        }}
-                      >
-                        <polyline points="23 4 23 10 17 10" />
-                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                      </motion.svg>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* UI Panel */}
-              <div className="flex-1 p-5 md:p-6">
-                <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
-                  React UI
-                </p>
-                <div className="flex flex-col gap-2.5">
-                  {ORDERS.map((order, i) => (
-                    <div
-                      key={order.id}
-                      className="flex items-center justify-between rounded-lg border border-transparent bg-[#0a0a0a] px-4 py-3"
-                    >
-                      <div>
-                        <p className="text-[0.8125rem] text-[#ededed]">
-                          {order.customer}
-                        </p>
-                        <p className="text-[0.6875rem] text-[#555555]">
-                          ${order.total}
-                        </p>
-                      </div>
-                      {i === 1 ? (
-                        <motion.span
-                          className="rounded-full bg-[#1a1a1a] px-2.5 py-1 text-[0.6875rem]"
-                          animate={{
-                            color:
-                              uiStatus === "completed" ? "#ededed" : "#888888",
-                          }}
-                          transition={{ duration: 0.3 }}
-                        >
-                          {uiStatus}
-                        </motion.span>
-                      ) : (
-                        <span
-                          className={`rounded-full bg-[#1a1a1a] px-2.5 py-1 text-[0.6875rem] ${
-                            order.status === "completed"
-                              ? "text-[#ededed]"
-                              : "text-[#888888]"
-                          }`}
-                        >
-                          {order.status}
-                        </span>
-                      )}
+            <div className="relative z-10 px-3 py-4 md:px-8 md:py-10 lg:px-12 lg:py-12">
+              <div className="mx-auto max-w-[940px] overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
+                {/* Safari-style tabs (desktop) */}
+                <div className="hidden border-b border-[#2a2820] md:flex">
+                  {/* DB tab */}
+                  <div className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
                     </div>
-                  ))}
+                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                        postgresql://db:5432/projects
+                      </span>
+                    </div>
+                  </div>
+                  {/* UI tab */}
+                  <div className="flex flex-1 items-center gap-2.5 rounded-tr-xl bg-[#1a1910] px-4 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                    </div>
+                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                        app.syncrabbit.live
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Demo content: split-screen DB → Kanban */}
+                <div className="flex flex-col md:flex-row">
+                  {/* Mobile: window title bar for DB */}
+                  <div className="flex md:hidden items-center gap-2.5 rounded-t-xl border-b border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                    </div>
+                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                        postgresql://db:5432/projects
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Database Panel */}
+                  <div className="flex min-h-[350px] flex-1 flex-col border-b border-[#2a2820] p-5 md:min-h-[372px] md:border-b-0 md:border-r md:p-6">
+                    <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
+                      PostgreSQL
+                    </p>
+                    <div className="h-[280px] overflow-x-auto overflow-y-hidden md:h-[300px]">
+                      <table className="w-full text-left text-[0.8125rem]">
+                        <thead>
+                          <tr className="border-b border-transparent">
+                            <th className="pb-2 pr-4 font-medium text-[#555555]">
+                              id
+                            </th>
+                            <th className="pb-2 pr-4 font-medium text-[#555555]">
+                              title
+                            </th>
+                            <th className="pb-2 pr-4 font-medium text-[#555555]">
+                              status
+                            </th>
+                            <th className="pb-2 font-medium text-[#555555]">
+                              assignee
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="font-mono text-[0.8125rem]">
+                          <AnimatePresence mode="sync">
+                            {displayTasks.map((task) => {
+                              const isActive =
+                                task.id === activeRowId &&
+                                phase === "active";
+                              const status = getDisplayStatus(task);
+
+                              return (
+                                <motion.tr
+                                  key={task.id}
+                                  className="border-b border-transparent last:border-0"
+                                  initial={
+                                    task.id === "6"
+                                      ? { opacity: 0, y: 4 }
+                                      : false
+                                  }
+                                  animate={{
+                                    opacity: 1,
+                                    y: 0,
+                                    backgroundColor: isActive
+                                      ? shimmerColor
+                                      : noColor,
+                                  }}
+                                  exit={{ opacity: 0, y: -4 }}
+                                  transition={{
+                                    opacity: {
+                                      duration: 0.18,
+                                      ease: [0.22, 1, 0.36, 1],
+                                    },
+                                    y: {
+                                      duration: 0.18,
+                                      ease: [0.22, 1, 0.36, 1],
+                                    },
+                                    backgroundColor: {
+                                      duration: 0.24,
+                                      ease: [0.22, 1, 0.36, 1],
+                                    },
+                                  }}
+                                  layout="position"
+                                >
+                                  <td className="py-2.5 pr-4 text-[#555555]">
+                                    {task.id}
+                                  </td>
+                                  <td className="py-2.5 pr-4 text-[#ededed]">
+                                    {task.title}
+                                  </td>
+                                  <td className="py-2.5 pr-4">
+                                    <span
+                                      className={
+                                        status === "done"
+                                          ? "text-[#ededed]"
+                                          : "text-[#888888]"
+                                      }
+                                    >
+                                      {STATUS_LABELS[status]}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 text-[#888888]">
+                                    {task.assignee}
+                                  </td>
+                                </motion.tr>
+                              );
+                            })}
+                          </AnimatePresence>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Mobile: window title bar for React UI */}
+                  <div className="flex md:hidden items-center gap-2.5 border-b border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                    </div>
+                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
+                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                        app.syncrabbit.live
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Kanban Board Panel */}
+                  <div className="flex min-h-[350px] flex-1 flex-col p-5 md:min-h-[372px] md:p-6">
+                    <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
+                      React UI
+                    </p>
+                    <LayoutGroup>
+                      <div className="flex h-[280px] gap-2 overflow-hidden md:h-[300px]">
+                        {COLUMNS.map((col) => {
+                          const colTasks = displayTasksWithStatus.filter(
+                            (t) => t.displayStatus === col.key,
+                          );
+                          return (
+                            <div
+                              key={col.key}
+                              className="flex flex-1 flex-col overflow-hidden rounded-lg bg-[#1a1910]/50 p-2"
+                            >
+                              <div className="mb-2 flex items-center gap-1.5">
+                                <p className="text-[0.625rem] font-medium uppercase tracking-[0.08em] text-[#555555] md:text-[0.6875rem]">
+                                  {col.label}
+                                </p>
+                                <span className="text-[0.625rem] text-[#3a3a3a]">
+                                  {colTasks.length}
+                                </span>
+                              </div>
+                              <div className="flex flex-1 flex-col gap-1.5 overflow-hidden">
+                                {colTasks.map((task) => {
+                                  const isActive =
+                                    task.id === activeRowId &&
+                                    phase === "active";
+                                  return (
+                                    <motion.div
+                                      key={task.id}
+                                      layoutId={`kanban-${task.id}`}
+                                      layout
+                                      initial={
+                                        task.id === "6"
+                                          ? { opacity: 0, scale: 0.95 }
+                                          : false
+                                      }
+                                      animate={{
+                                        opacity: 1,
+                                        scale: 1,
+                                        backgroundColor: isActive
+                                          ? shimmerColor
+                                          : "rgba(33,31,21,1)",
+                                      }}
+                                      transition={{
+                                        layout: {
+                                          duration: 0.45,
+                                          ease: [0.22, 1, 0.36, 1],
+                                        },
+                                        opacity: {
+                                          duration: 0.2,
+                                          ease: [0.22, 1, 0.36, 1],
+                                        },
+                                        scale: {
+                                          duration: 0.2,
+                                          ease: [0.22, 1, 0.36, 1],
+                                        },
+                                        backgroundColor: {
+                                          duration: 0.24,
+                                          ease: [0.22, 1, 0.36, 1],
+                                        },
+                                      }}
+                                      className="rounded-md border border-[#2a2820] px-2 py-1.5 md:px-2.5 md:py-2"
+                                    >
+                                      <p className="truncate text-[0.6875rem] text-[#ededed] md:text-[0.75rem]">
+                                        {task.title}
+                                      </p>
+                                      <div className="mt-1 flex items-center">
+                                        <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-[#2a2820] text-[0.5rem] leading-none text-[#888888]">
+                                          {task.assignee.charAt(0)}
+                                        </span>
+                                      </div>
+                                    </motion.div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </LayoutGroup>
+                  </div>
                 </div>
               </div>
-            </div>
-
-            {/* Bottom status bar */}
-            <div className="flex items-center justify-between border-t border-transparent px-4 py-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    phase === "syncing" || phase === "db-change"
-                      ? "bg-[#34D399]"
-                      : "bg-[#333333]"
-                  } transition-colors`}
-                />
-                <span className="font-mono text-[0.6875rem] text-[#555555]">
-                  {phase === "syncing" || phase === "db-change"
-                    ? "syncing..."
-                    : phase === "ui-update" || phase === "hold"
-                      ? "synced"
-                      : "watching"}
-                </span>
-              </div>
-              <span className="font-mono text-[0.6875rem] text-[#555555]">
-                latency: &lt;8ms
-              </span>
             </div>
           </div>
         </FadeInUp>
