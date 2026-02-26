@@ -91,9 +91,13 @@ jobs:
         run: |
           cp -r artifacts/engine-darwin-arm64/* packages/engine-darwin-arm64/
           cp -r artifacts/engine-linux-x64-gnu/* packages/engine-linux-x64-gnu/
+          chmod +x packages/engine-darwin-arm64/bin/syncrabbit-engine
+          chmod +x packages/engine-linux-x64-gnu/bin/syncrabbit-engine
 
       - name: Verify engine binaries are executable
         run: |
+          test -f packages/engine-darwin-arm64/bin/syncrabbit-engine
+          test -f packages/engine-linux-x64-gnu/bin/syncrabbit-engine
           test -x packages/engine-darwin-arm64/bin/syncrabbit-engine
           test -x packages/engine-linux-x64-gnu/bin/syncrabbit-engine
 
