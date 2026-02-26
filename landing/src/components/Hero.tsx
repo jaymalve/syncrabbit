@@ -99,26 +99,26 @@ export default function Hero() {
         : "004";
 
   return (
-    <section className="relative overflow-hidden px-6 pt-[140px] pb-[120px] md:px-12 md:pt-[180px] md:pb-[160px] lg:px-20">
+    <section className="relative overflow-hidden px-6 pt-[100px] pb-[120px] md:px-12 md:pt-[130px] md:pb-[160px] lg:px-20">
       <div className="relative mx-auto max-w-[1200px]">
         <FadeInUp>
-          <h1 className="max-w-[800px] text-[2rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[#FAFAFA] md:text-[3rem]">
+          <h1 className="text-[1.3rem] font-medium tracking-tighter text-[#FAFAFA] md:text-[1.8rem] font-normal leading-[1.1]">
             The easiest real-time you&apos;ll ever ship.
           </h1>
         </FadeInUp>
 
-        <FadeInUp delay={0.1}>
+        {/* <FadeInUp delay={0.1}>
           <p className="mt-5 max-w-[480px] text-[1rem] leading-relaxed text-[#A1A1AA] md:text-[1.15rem]">
             Real-time sync for PostgreSQL. No backend changes, no polling, no
             WebSocket boilerplate. Just React hooks that stay alive.
           </p>
-        </FadeInUp>
+        </FadeInUp> */}
 
         <FadeInUp delay={0.2}>
           <div className="mt-8">
             <a
               href="#"
-              className="inline-flex items-center gap-2 rounded-full bg-[#FAFAFA] px-7 py-3 text-sm font-medium text-[#13130a] transition-opacity"
+              className="inline-flex items-center gap-2 rounded-full bg-[#FAFAFA] px-5 py-2 text-sm font-medium text-[#13130a] transition-opacity"
             >
               Get Started
               <svg
@@ -139,24 +139,25 @@ export default function Hero() {
 
         {/* Demo window */}
         <FadeInUp delay={0.3}>
-          <div className="relative mt-16 md:mt-20">
+          <div className="relative mt-16 overflow-hidden rounded-2xl border border-[#d7d8d3]/70 md:mt-20">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-[-16%] -top-20 -bottom-16 z-0 overflow-hidden md:inset-x-[-12%] md:-top-28 md:-bottom-20 lg:inset-x-[-10%] lg:-top-32 lg:-bottom-24"
+              className="pointer-events-none absolute inset-0 z-0"
             >
               <Image
                 src="/hero-backdrop.png"
                 alt=""
                 fill
-                sizes="(min-width: 1280px) 1200px, (min-width: 768px) 92vw, 110vw"
+                sizes="(min-width: 1280px) 1200px, 100vw"
                 className="object-cover object-center"
                 priority
               />
             </div>
 
-            <div className="relative z-10 overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
-            {/* Safari-style tabs */}
-            <div className="flex border-b border-[#2a2820]">
+            <div className="relative z-10 px-3 py-4 md:px-8 md:py-10 lg:px-12 lg:py-12">
+              <div className="mx-auto max-w-[940px] overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
+                {/* Safari-style tabs */}
+                <div className="flex border-b border-[#2a2820]">
               {/* DB tab */}
               <div className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
                 <div className="flex items-center gap-1.5">
@@ -342,6 +343,7 @@ export default function Hero() {
                 </div>
               </div>
             </div>
+          </div>
           </div>
           </div>
         </FadeInUp>
