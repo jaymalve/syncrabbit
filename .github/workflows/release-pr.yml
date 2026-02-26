@@ -40,9 +40,17 @@ jobs:
             exit 0
           fi
 
-          CHANGED_FILES=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")
+          DIFF_STATUS=$(git diff --name-status "${{ github.event.before }}" "${{ github.sha }}")
+          echo "$DIFF_STATUS"
 
-          if echo "$CHANGED_FILES" | grep -Eq '^packages/.+/package.json$' && ! echo "$CHANGED_FILES" | grep -Eq '^\.changeset/.+\.md$'; then
+          HAS_VERSION_BUMPS=$(
+            echo "$DIFF_STATUS" | awk '{print $2}' | grep -Eq '^(packages/.+/package\.json|cli/package\.json)$' && echo "true" || echo "false"
+          )
+          HAS_NON_DELETION_CHANGESET_FILES=$(
+            echo "$DIFF_STATUS" | grep -Eq '^(A|M|R)[[:space:]]+\.changeset/.+\.md$' && echo "true" || echo "false"
+          )
+
+          if [[ "$HAS_VERSION_BUMPS" == "true" && "$HAS_NON_DELETION_CHANGESET_FILES" == "false" ]]; then
             echo "is_release_bump=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_release_bump=false" >> "$GITHUB_OUTPUT"
