@@ -4,22 +4,21 @@ export default defineConfig({
   title: "SyncRabbit",
   description: "Real-time PostgreSQL sync for frontend apps",
 
+  // Force dark mode, disable toggle
+  appearance: "dark",
+
   head: [["link", { rel: "icon", href: "/favicon.ico" }]],
 
   themeConfig: {
+    logo: "/logo.png",
+
     nav: [
-      { text: "Guide", link: "/getting-started/" },
+      { text: "Guide", link: "/" },
       { text: "GitHub", link: "https://github.com/syncrabbitio/syncrabbit" },
     ],
 
     sidebar: [
-      {
-        text: "Getting Started",
-        items: [
-          { text: "What is SyncRabbit?", link: "/getting-started/" },
-          { text: "Prerequisites", link: "/getting-started/prerequisites" },
-        ],
-      },
+      { text: "Getting Started", link: "/" },
       {
         text: "Framework Guides",
         items: [

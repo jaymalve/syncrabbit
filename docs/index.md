@@ -1,23 +1,15 @@
----
-layout: home
+# Getting Started
 
-hero:
-  name: SyncRabbit
-  text: Real-time PostgreSQL sync
-  tagline: Stream database changes to your frontend with zero polling
-  actions:
-    - theme: brand
-      text: Get Started
-      link: /getting-started/
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/syncrabbitio/syncrabbit
+SyncRabbit is a real-time database synchronization platform that streams PostgreSQL changes directly to your frontend applications.
 
-features:
-  - title: Instant Updates
-    details: Uses PostgreSQL CDC to push changes in milliseconds, not seconds
-  - title: Simple Hooks
-    details: useTable and useWatch for reactive data with minimal setup
-  - title: Zero Backend Changes
-    details: Works alongside your existing API - no refactoring required
----
+## Packages
+
+| Package | Description |
+|---------|-------------|
+| `@syncrabbit/nextjs` | Full Next.js integration with automatic engine management |
+| `@syncrabbit/react` | React hooks for any React application |
+| `@syncrabbit/node` | Node.js SDK for programmatic engine control |
+
+## Current Status
+
+SyncRabbit is in active development. We're iterating fast—expect performance improvements, stability enhancements, and expanded database support in upcoming releases.
