@@ -1,9 +1,19 @@
 import path from "path";
 import fs from "fs";
-import { fileURLToPath } from "url";
+import { createRequire } from "module";
 import { getPlatformPackageName, getPlatformKey } from "./platform";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+function resolveModuleDir(): string {
+  const requireForResolve = createRequire(path.resolve(process.cwd(), "package.json"));
+
+  try {
+    return path.dirname(requireForResolve.resolve("@syncrabbit/engine-core/package.json"));
+  } catch {
+    return process.cwd();
+  }
+}
+
+const moduleDir = resolveModuleDir();
 
 export const ENGINE_VERSION = "0.1.0";
 
@@ -22,12 +32,12 @@ export function getEnginePath(): string {
   const platformDirName = packageName.replace("@syncrabbit/", "");
 
   // 2. Look in sibling package directory (local monorepo / workspace development)
-  const monorepoPath = path.resolve(__dirname, "..", "..", platformDirName, "bin", binaryName);
+  const monorepoPath = path.resolve(moduleDir, "..", "..", platformDirName, "bin", binaryName);
   if (fs.existsSync(monorepoPath)) return monorepoPath;
 
   // 3. Look in node_modules (installed from npm)
   //    Walk up from this file to find the closest node_modules containing the platform package
-  let searchDir = __dirname;
+  let searchDir = moduleDir;
   for (let i = 0; i < 10; i++) {
     const candidate = path.join(searchDir, "node_modules", packageName, "bin", binaryName);
     if (fs.existsSync(candidate)) return candidate;
