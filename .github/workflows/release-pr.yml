@@ -59,6 +59,9 @@ jobs:
       - name: Create release tag from merged release version bump
         if: steps.release_bump.outputs.is_release_bump == 'true'
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           VERSION=$(node -p "require('./packages/engine-core/package.json').version")
           TAG="v${VERSION}"
 
