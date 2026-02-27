@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  useMemo,
+  type CSSProperties,
+} from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import Image from "next/image";
 import { Check, Copy, Terminal } from "lucide-react";
@@ -44,16 +51,47 @@ const COLUMNS: { key: TaskStatus; label: string }[] = [
   { key: "done", label: "Done" },
 ];
 
+const DEMO_ACCENTS = {
+  amber: "rgb(234 179 8)",
+  green: "rgb(34 197 94)",
+  amberSoft: "rgba(234,179,8,0.14)",
+  greenSoft: "rgba(34,197,94,0.14)",
+  amberLane: "rgba(234,179,8,0.08)",
+  greenLane: "rgba(34,197,94,0.08)",
+};
+
+const DEMO_TEXT = {
+  label: "#6a685f",
+  muted: "#8c8a80",
+  body: "#d8d7d1",
+  primary: "#f2f1eb",
+  subtle: "#535149",
+};
+
+const DEMO_CHROME = {
+  base: "#1a1910",
+  active: "#221f15",
+  border: "#302d22",
+  chip: "#13130a",
+  chipText: "#6f6d64",
+};
+
 const SHIMMER_COLORS: Record<Operation, string> = {
-  move: "rgba(234,179,8,0.10)",
-  complete: "rgba(234,179,8,0.10)",
-  insert: "rgba(34,197,94,0.10)",
+  move: DEMO_ACCENTS.amberSoft,
+  complete: DEMO_ACCENTS.amberSoft,
+  insert: DEMO_ACCENTS.greenSoft,
 };
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "todo",
   in_progress: "in_progress",
   done: "done",
+};
+
+const OPERATION_TARGET_COLUMN: Record<Operation, TaskStatus> = {
+  move: "in_progress",
+  complete: "done",
+  insert: "todo",
 };
 
 const FRAMEWORK_OPTIONS: Array<{
@@ -164,6 +202,20 @@ export default function Hero() {
     selectedPackageManager,
     selectedPackageName,
   );
+  const activeColumnKey = OPERATION_TARGET_COLUMN[operation];
+  const activeChromePane = operation === "complete" ? "ui" : "db";
+  const demoVars = {
+    "--demo-text-label": DEMO_TEXT.label,
+    "--demo-text-muted": DEMO_TEXT.muted,
+    "--demo-text-body": DEMO_TEXT.body,
+    "--demo-text-primary": DEMO_TEXT.primary,
+    "--demo-text-subtle": DEMO_TEXT.subtle,
+    "--demo-chrome-base": DEMO_CHROME.base,
+    "--demo-chrome-active": DEMO_CHROME.active,
+    "--demo-chrome-border": DEMO_CHROME.border,
+    "--demo-chip-bg": DEMO_CHROME.chip,
+    "--demo-chip-text": DEMO_CHROME.chipText,
+  } as CSSProperties;
 
   const handleCopyCommand = useCallback(async () => {
     try {
@@ -287,7 +339,10 @@ export default function Hero() {
 
         {/* Demo window */}
         <FadeInUp delay={0.3}>
-          <div className="relative mt-16 overflow-hidden rounded-2xl border border-[#d7d8d3]/70 md:mt-20">
+          <div
+            className="relative mt-16 overflow-hidden rounded-2xl border border-[#d7d8d3]/70 md:mt-20"
+            style={demoVars}
+          >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
@@ -302,32 +357,75 @@ export default function Hero() {
               />
             </div>
 
-            <div className="relative z-10 px-3 py-4 md:px-8 md:py-10 lg:px-12 lg:py-12">
-              <div className="mx-auto max-w-[940px] overflow-hidden rounded-xl border border-[#2a2820] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
+            <div className="relative z-10 px-2 py-4 md:px-5 md:py-10 lg:px-6 lg:py-12">
+              <div
+                className="relative mx-auto max-w-[1080px] overflow-hidden rounded-xl border bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]"
+                style={{ borderColor: "var(--demo-chrome-border)" }}
+              >
                 {/* Safari-style tabs (desktop) */}
-                <div className="hidden border-b border-[#2a2820] md:flex">
+                <div
+                  className="hidden border-b md:flex"
+                  style={{ borderColor: "var(--demo-chrome-border)" }}
+                >
                   {/* DB tab */}
-                  <div className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                  <div
+                    className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r px-4 py-2.5 transition-colors duration-200"
+                    style={{
+                      borderColor: "var(--demo-chrome-border)",
+                      backgroundColor:
+                        activeChromePane === "db"
+                          ? "var(--demo-chrome-active)"
+                          : "var(--demo-chrome-base)",
+                    }}
+                  >
                     <div className="flex items-center gap-1.5">
                       <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
                     </div>
-                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
-                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    <div
+                      className="flex min-w-0 flex-1 items-center rounded-md border px-3 py-1"
+                      style={{
+                        borderColor: "var(--demo-chrome-border)",
+                        backgroundColor: "var(--demo-chip-bg)",
+                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.02)",
+                      }}
+                    >
+                      <span
+                        className="truncate font-mono text-[0.6875rem] md:text-[0.75rem]"
+                        style={{ color: "var(--demo-chip-text)" }}
+                      >
                         postgresql://db:5432/projects
                       </span>
                     </div>
                   </div>
                   {/* UI tab */}
-                  <div className="flex flex-1 items-center gap-2.5 rounded-tr-xl bg-[#1a1910] px-4 py-2.5">
+                  <div
+                    className="flex flex-1 items-center gap-2.5 rounded-tr-xl px-4 py-2.5 transition-colors duration-200"
+                    style={{
+                      backgroundColor:
+                        activeChromePane === "ui"
+                          ? "var(--demo-chrome-active)"
+                          : "var(--demo-chrome-base)",
+                    }}
+                  >
                     <div className="flex items-center gap-1.5">
                       <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
                     </div>
-                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
-                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    <div
+                      className="flex min-w-0 flex-1 items-center rounded-md border px-3 py-1"
+                      style={{
+                        borderColor: "var(--demo-chrome-border)",
+                        backgroundColor: "var(--demo-chip-bg)",
+                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.02)",
+                      }}
+                    >
+                      <span
+                        className="truncate font-mono text-[0.6875rem] md:text-[0.75rem]"
+                        style={{ color: "var(--demo-chip-text)" }}
+                      >
                         app.syncrabbit.live
                       </span>
                     </div>
@@ -337,43 +435,79 @@ export default function Hero() {
                 {/* Demo content: split-screen DB → Kanban */}
                 <div className="flex flex-col md:flex-row">
                   {/* Mobile: window title bar for DB */}
-                  <div className="flex md:hidden items-center gap-2.5 rounded-t-xl border-b border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                  <div
+                    className="flex md:hidden items-center gap-2.5 rounded-t-xl border-b px-3 py-2"
+                    style={{
+                      borderColor: "var(--demo-chrome-border)",
+                      backgroundColor:
+                        activeChromePane === "db"
+                          ? "var(--demo-chrome-active)"
+                          : "var(--demo-chrome-base)",
+                    }}
+                  >
                     <div className="flex items-center gap-1.5">
                       <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
                     </div>
-                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
-                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    <div
+                      className="flex min-w-0 flex-1 items-center rounded-md border px-2.5 py-1"
+                      style={{
+                        borderColor: "var(--demo-chrome-border)",
+                        backgroundColor: "var(--demo-chip-bg)",
+                      }}
+                    >
+                      <span
+                        className="truncate font-mono text-[0.6875rem]"
+                        style={{ color: "var(--demo-chip-text)" }}
+                      >
                         postgresql://db:5432/projects
                       </span>
                     </div>
                   </div>
 
                   {/* Database Panel */}
-                  <div className="flex min-h-[350px] flex-1 flex-col border-b border-[#2a2820] p-5 md:min-h-[372px] md:border-b-0 md:border-r md:p-6">
-                    <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
+                  <div
+                    className="flex min-h-[350px] flex-1 flex-col border-b p-4 md:min-h-[372px] md:border-b-0 md:border-r md:p-6"
+                    style={{ borderColor: "var(--demo-chrome-border)" }}
+                  >
+                    <p
+                      className="mb-3 text-[0.625rem] font-medium uppercase tracking-[0.12em] md:mb-4 md:text-[0.6875rem]"
+                      style={{ color: "var(--demo-text-label)" }}
+                    >
                       PostgreSQL
                     </p>
                     <div className="h-[280px] overflow-x-auto overflow-y-hidden md:h-[300px]">
-                      <table className="w-full text-left text-[0.8125rem]">
+                      <table className="w-full text-left text-[0.75rem] md:text-[0.8125rem]">
                         <thead>
                           <tr className="border-b border-transparent">
-                            <th className="pb-2 pr-4 font-medium text-[#555555]">
+                            <th
+                              className="pb-2 pr-4 font-medium uppercase tracking-[0.08em]"
+                              style={{ color: "var(--demo-text-label)" }}
+                            >
                               id
                             </th>
-                            <th className="pb-2 pr-4 font-medium text-[#555555]">
+                            <th
+                              className="pb-2 pr-4 font-medium uppercase tracking-[0.08em]"
+                              style={{ color: "var(--demo-text-label)" }}
+                            >
                               title
                             </th>
-                            <th className="pb-2 pr-4 font-medium text-[#555555]">
+                            <th
+                              className="pb-2 pr-4 font-medium uppercase tracking-[0.08em]"
+                              style={{ color: "var(--demo-text-label)" }}
+                            >
                               status
                             </th>
-                            <th className="pb-2 font-medium text-[#555555]">
+                            <th
+                              className="pb-2 font-medium uppercase tracking-[0.08em]"
+                              style={{ color: "var(--demo-text-label)" }}
+                            >
                               assignee
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="font-mono text-[0.8125rem]">
+                        <tbody className="font-mono text-[0.75rem] md:text-[0.8125rem]">
                           <AnimatePresence mode="sync">
                             {displayTasks.map((task) => {
                               const isActive =
@@ -414,24 +548,37 @@ export default function Hero() {
                                   }}
                                   layout="position"
                                 >
-                                  <td className="py-2.5 pr-4 text-[#555555]">
+                                  <td
+                                    className="py-2 pr-4 md:py-2.5"
+                                    style={{ color: "var(--demo-text-subtle)" }}
+                                  >
                                     {task.id}
                                   </td>
-                                  <td className="py-2.5 pr-4 text-[#ededed]">
+                                  <td
+                                    className="py-2 pr-4 md:py-2.5"
+                                    style={{
+                                      color: isActive
+                                        ? "var(--demo-text-primary)"
+                                        : "var(--demo-text-body)",
+                                    }}
+                                  >
                                     {task.title}
                                   </td>
-                                  <td className="py-2.5 pr-4">
+                                  <td className="py-2 pr-4 md:py-2.5">
                                     <span
-                                      className={
-                                        status === "done"
-                                          ? "text-[#ededed]"
-                                          : "text-[#888888]"
-                                      }
+                                      style={{
+                                        color: isActive
+                                          ? "var(--demo-text-primary)"
+                                          : "var(--demo-text-muted)",
+                                      }}
                                     >
                                       {STATUS_LABELS[status]}
                                     </span>
                                   </td>
-                                  <td className="py-2.5 text-[#888888]">
+                                  <td
+                                    className="py-2 md:py-2.5"
+                                    style={{ color: "var(--demo-text-muted)" }}
+                                  >
                                     {task.assignee}
                                   </td>
                                 </motion.tr>
@@ -444,40 +591,79 @@ export default function Hero() {
                   </div>
 
                   {/* Mobile: window title bar for React UI */}
-                  <div className="flex md:hidden items-center gap-2.5 border-b border-[#2a2820] bg-[#1a1910] px-4 py-2.5">
+                  <div
+                    className="flex md:hidden items-center gap-2.5 border-b px-3 py-2"
+                    style={{
+                      borderColor: "var(--demo-chrome-border)",
+                      backgroundColor:
+                        activeChromePane === "ui"
+                          ? "var(--demo-chrome-active)"
+                          : "var(--demo-chrome-base)",
+                    }}
+                  >
                     <div className="flex items-center gap-1.5">
                       <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
                       <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
                     </div>
-                    <div className="flex min-w-0 flex-1 items-center rounded-md bg-[#13130a] px-3 py-1">
-                      <span className="truncate font-mono text-[0.6875rem] text-[#555555]">
+                    <div
+                      className="flex min-w-0 flex-1 items-center rounded-md border px-2.5 py-1"
+                      style={{
+                        borderColor: "var(--demo-chrome-border)",
+                        backgroundColor: "var(--demo-chip-bg)",
+                      }}
+                    >
+                      <span
+                        className="truncate font-mono text-[0.6875rem]"
+                        style={{ color: "var(--demo-chip-text)" }}
+                      >
                         app.syncrabbit.live
                       </span>
                     </div>
                   </div>
 
                   {/* Kanban Board Panel */}
-                  <div className="flex min-h-[350px] flex-1 flex-col p-5 md:min-h-[372px] md:p-6">
-                    <p className="mb-4 text-[0.75rem] font-medium uppercase tracking-[0.1em] text-[#555555]">
+                  <div className="flex min-h-[350px] flex-1 flex-col p-4 md:min-h-[372px] md:p-6">
+                    <p
+                      className="mb-3 text-[0.625rem] font-medium uppercase tracking-[0.12em] md:mb-4 md:text-[0.6875rem]"
+                      style={{ color: "var(--demo-text-label)" }}
+                    >
                       React UI
                     </p>
                     <LayoutGroup>
-                      <div className="flex h-[280px] gap-2 overflow-hidden md:h-[300px]">
+                      <div className="flex h-[280px] gap-2 overflow-hidden md:h-[300px] md:gap-2.5">
                         {COLUMNS.map((col) => {
                           const colTasks = displayTasksWithStatus.filter(
                             (t) => t.displayStatus === col.key,
                           );
+                          const columnIsActive =
+                            phase !== "idle" && col.key === activeColumnKey;
+                          const laneTint = columnIsActive
+                            ? operation === "insert"
+                              ? DEMO_ACCENTS.greenLane
+                              : DEMO_ACCENTS.amberLane
+                            : "rgba(255,255,255,0.02)";
+
                           return (
                             <div
                               key={col.key}
-                              className="flex flex-1 flex-col overflow-hidden rounded-lg bg-[#1a1910]/50 p-2"
+                              className="flex flex-1 flex-col overflow-hidden rounded-lg border p-2"
+                              style={{
+                                borderColor: "rgba(255,255,255,0.05)",
+                                backgroundColor: laneTint,
+                              }}
                             >
                               <div className="mb-2 flex items-center gap-1.5">
-                                <p className="text-[0.625rem] font-medium uppercase tracking-[0.08em] text-[#555555] md:text-[0.6875rem]">
+                                <p
+                                  className="text-[0.625rem] font-medium uppercase tracking-[0.1em] md:text-[0.6875rem]"
+                                  style={{ color: "var(--demo-text-label)" }}
+                                >
                                   {col.label}
                                 </p>
-                                <span className="text-[0.625rem] text-[#3a3a3a]">
+                                <span
+                                  className="text-[0.625rem]"
+                                  style={{ color: "var(--demo-text-subtle)" }}
+                                >
                                   {colTasks.length}
                                 </span>
                               </div>
@@ -521,13 +707,25 @@ export default function Hero() {
                                           ease: [0.22, 1, 0.36, 1],
                                         },
                                       }}
-                                      className="rounded-md border border-[#2a2820] px-2 py-1.5 md:px-2.5 md:py-2"
+                                      className="rounded-md border px-2 py-1.5 md:px-2.5 md:py-2"
+                                      style={{
+                                        borderColor: "var(--demo-chrome-border)",
+                                      }}
                                     >
-                                      <p className="truncate text-[0.6875rem] text-[#ededed] md:text-[0.75rem]">
+                                      <p
+                                        className="truncate text-[0.6875rem] md:text-[0.75rem]"
+                                        style={{ color: "var(--demo-text-body)" }}
+                                      >
                                         {task.title}
                                       </p>
                                       <div className="mt-1 flex items-center">
-                                        <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-[#2a2820] text-[0.5rem] leading-none text-[#888888]">
+                                        <span
+                                          className="flex h-[16px] w-[16px] items-center justify-center rounded-full text-[0.5rem] leading-none"
+                                          style={{
+                                            backgroundColor: "rgba(255,255,255,0.07)",
+                                            color: "var(--demo-text-muted)",
+                                          }}
+                                        >
                                           {task.assignee.charAt(0)}
                                         </span>
                                       </div>
