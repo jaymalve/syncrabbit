@@ -1,5 +1,12 @@
 # @syncrabbit/node
 
+## 1.1.0
+
+### Patch Changes
+
+- Updated dependencies [53e0122]
+  - @syncrabbit/engine-core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
