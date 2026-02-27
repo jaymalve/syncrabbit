@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export const metadata: Metadata = {
   title: "syncrabbit — Real-time sync for PostgreSQL",
@@ -27,7 +28,7 @@ export default function RootLayout({
         className="min-h-screen antialiased font-sans"
       >
         <div className="noise-overlay" aria-hidden="true" />
-        {children}
+        <TooltipProvider>{children}</TooltipProvider>
       </body>
     </html>
   );

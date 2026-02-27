@@ -43,10 +43,10 @@ export default function Navbar() {
 
         {/* CTA: desktop only (hidden on mobile) */}
         <a
-          href="#"
+          href="#install"
           className="hidden rounded-full bg-[#FAFAFA] px-5 py-2 text-sm font-medium text-[#1a1910] transition-all md:inline-block"
         >
-          Get Started
+          Install
         </a>
       </div>
     </nav>
