@@ -76,7 +76,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          registry-url: "https://registry.npmjs.org"
           cache: npm
 
       - name: Install dependencies
@@ -107,7 +106,19 @@ jobs:
       - name: Typecheck packages
         run: npm run test:release
 
+      - name: Ensure OIDC publish mode
+        run: |
+          npm config delete //registry.npmjs.org/:_authToken || true
+          rm -f "$HOME/.npmrc"
+          if [[ -n "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "NODE_AUTH_TOKEN is set in runner env (will not be used)."
+          else
+            echo "NODE_AUTH_TOKEN is not set."
+          fi
+
       - name: Publish changed packages to npm
         env:
+          NODE_AUTH_TOKEN: ""
+          NPM_TOKEN: ""
           NPM_CONFIG_PROVENANCE: "true"
         run: npm run release:publish
