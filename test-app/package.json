@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@syncrabbit/engine-core": "file:../packages/engine-core",
-    "@syncrabbit/nextjs": "file:../packages/nextjs-sdk",
+    "@syncrabbit/nextjs": "^0.1.0",
     "@syncrabbit/node": "file:../packages/node-sdk",
     "@syncrabbit/react": "file:../packages/react-sdk",
     "next": "16.1.6",
