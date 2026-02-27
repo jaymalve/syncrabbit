@@ -8,15 +8,14 @@
     "start": "next start"
   },
   "dependencies": {
-    "@syncrabbit/engine-core": "file:../packages/engine-core",
-    "@syncrabbit/nextjs": "^0.1.0",
-    "@syncrabbit/node": "file:../packages/node-sdk",
-    "@syncrabbit/react": "file:../packages/react-sdk",
+    "@syncrabbit/nextjs": "^1.1.0",
     "next": "16.1.6",
+    "pg": "^8.16.3",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@types/pg": "^8.15.6",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

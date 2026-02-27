@@ -5,13 +5,19 @@ import { useTable } from "@syncrabbit/nextjs";
 interface Todo {
   id: number;
   title: string;
-  done: boolean;
+  completed: boolean;
   created_at: string;
 }
 
 export default function Home() {
   const { data: todos, loading, error } = useTable<Todo>("todos", {
-    initialFetch: async () => [],
+    initialFetch: async () => {
+      const res = await fetch("/api/todos");
+      if (!res.ok) {
+        throw new Error("Failed to fetch todos");
+      }
+      return res.json();
+    },
   });
 
   return (
@@ -34,14 +40,14 @@ export default function Home() {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              background: todo.done ? "#252525" : "#252525 ",
+              background: "#252525",
             }}
           >
-            <span style={{ textDecoration: todo.done ? "line-through" : "none" }}>
+            <span style={{ textDecoration: todo.completed ? "line-through" : "none" }}>
               {todo.title}
             </span>
             <span style={{ fontSize: 12, color: "#999" }}>
-              {todo.done ? "done" : "pending"}
+              {todo.completed ? "done" : "pending"}
             </span>
           </div>
         ))}
