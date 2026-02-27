@@ -5,7 +5,7 @@ This guide covers setting up SyncRabbit in a Next.js application with automatic 
 ## Installation
 
 ```bash
-npm install @syncrabbit/nextjs pg
+npm install @syncrabbit/nextjs
 ```
 
 ## Setup
@@ -26,25 +26,7 @@ Run the init command to create the replication slot (one-time setup):
 npx syncrabbit init
 ```
 
-### 3. Configure Next.js
-
-Update `next.config.ts` to mark SyncRabbit packages as server-external:
-
-```typescript
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  serverExternalPackages: [
-    "@syncrabbit/engine-core",
-    "@syncrabbit/node",
-    "@syncrabbit/nextjs",
-  ],
-};
-
-export default nextConfig;
-```
-
-### 4. Start Engine on Boot
+### 3. Start Engine on Boot
 
 Create `instrumentation.ts` in your project root:
 
@@ -57,7 +39,7 @@ export async function register() {
 }
 ```
 
-### 5. Add Provider
+### 4. Add Provider
 
 Create a client component wrapper:
 
