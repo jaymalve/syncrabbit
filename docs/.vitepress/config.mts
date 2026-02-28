@@ -8,14 +8,14 @@ export default defineConfig({
   // Force dark mode, disable toggle
   appearance: "dark",
 
-  head: [["link", { rel: "icon", href: "/favicon.ico" }]],
+  head: [["link", { rel: "icon", href: "/docs/logo.png" }]],
 
   themeConfig: {
     logo: "/logo.png",
 
     nav: [
       { text: "Guide", link: "/" },
-      { text: "GitHub", link: "https://github.com/syncrabbitio/syncrabbit" },
+      { text: "GitHub", link: "https://github.com/jaymalve/syncrabbit" },
     ],
 
     sidebar: [
@@ -31,7 +31,7 @@ export default defineConfig({
     ],
 
     socialLinks: [
-      { icon: "github", link: "https://github.com/syncrabbitio/syncrabbit" },
+      { icon: "github", link: "https://github.com/jaymalve/syncrabbit" },
     ],
 
     footer: {
