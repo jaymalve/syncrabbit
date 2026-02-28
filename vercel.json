@@ -1,5 +1,5 @@
 {
-  "installCommand": "npm install --ignore-workspaces && cd landing && npm install",
+  "installCommand": "npm install --force && cd landing && npm install",
   "buildCommand": "npm run build:deploy",
   "outputDirectory": "dist",
   "framework": null,
