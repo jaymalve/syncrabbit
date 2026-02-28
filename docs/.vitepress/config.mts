@@ -1,6 +1,7 @@
 import { defineConfig } from "vitepress";
 
 export default defineConfig({
+  base: "/docs/",
   title: "SyncRabbit",
   description: "Real-time PostgreSQL sync for frontend apps",
 

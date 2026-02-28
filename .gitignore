@@ -37,3 +37,6 @@ deploy.md
 # VitePress
 docs/.vitepress/cache
 docs/.vitepress/dist
+
+# Next.js static export
+landing/out
