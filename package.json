@@ -1,11 +1,20 @@
 {
   "name": "syncrabbit",
   "private": true,
+  "type": "module",
   "scripts": {
     "build:packages": "npm run --workspaces --if-present build",
     "test:release": "npm run --workspaces --if-present typecheck",
     "release:version": "npx @changesets/cli@2.29.7 version",
-    "release:publish": "npx @changesets/cli@2.29.7 publish"
+    "release:publish": "npx @changesets/cli@2.29.7 publish",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "build:landing": "cd landing && npm run build",
+    "build:deploy": "npm run build:landing && npm run docs:build && node scripts/combine-builds.js"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
   },
   "workspaces": [
     "packages/engine-darwin-arm64",
