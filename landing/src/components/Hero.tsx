@@ -6,6 +6,19 @@ import Image from "next/image";
 import { Check, Copy, Terminal, Plus } from "lucide-react";
 import FadeInUp from "./FadeInUp";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DndContext,
+  DragOverlay,
+  useDraggable,
+  useDroppable,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  type DragStartEvent,
+  type DragEndEvent,
+} from "@dnd-kit/core";
 
 type TaskStatus = "todo" | "in_progress" | "done";
 
@@ -97,6 +110,53 @@ function buildInstallCommand(
   if (packageManager === "pnpm") return `pnpm add ${packageName}`;
   if (packageManager === "yarn") return `yarn add ${packageName}`;
   return `bun add ${packageName}`;
+}
+
+function DroppableColumn({
+  id,
+  children,
+  className,
+}: {
+  id: string;
+  children: React.ReactNode;
+  className: string;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`${className} ${isOver ? "ring-1 ring-amber-500/30 bg-amber-500/[0.06]" : ""}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function DraggableTaskCard({
+  task,
+  isDragging,
+  children,
+}: {
+  task: Task;
+  isDragging: boolean;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef } = useDraggable({
+    id: task.id,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      style={{
+        opacity: isDragging ? 0.35 : 1,
+        cursor: isDragging ? "grabbing" : "grab",
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export default function Hero() {
@@ -208,6 +268,57 @@ export default function Hero() {
       setAutoCyclePaused(false);
     }, 5000);
   }, []);
+
+  // Drag-and-drop state & sensors
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 150, tolerance: 5 },
+    }),
+  );
+
+  const handleDragStart = useCallback(
+    (event: DragStartEvent) => {
+      setActiveTaskId(event.active.id as string);
+      handleUserInteraction();
+    },
+    [handleUserInteraction],
+  );
+
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      setActiveTaskId(null);
+
+      if (!over) return;
+
+      const taskId = active.id as string;
+      const newStatus = over.id as TaskStatus;
+
+      const task = allTasks.find((t) => t.id === taskId);
+      if (!task || task.status === newStatus) return;
+
+      setAllTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)),
+      );
+
+      setJustInsertedId(taskId);
+      if (justInsertedTimerRef.current)
+        clearTimeout(justInsertedTimerRef.current);
+      justInsertedTimerRef.current = setTimeout(
+        () => setJustInsertedId(null),
+        1200,
+      );
+
+      handleUserInteraction();
+    },
+    [allTasks, handleUserInteraction],
+  );
+
+  const draggedTask = activeTaskId
+    ? displayTasksWithStatus.find((t) => t.id === activeTaskId)
+    : null;
 
   const handleTaskSubmit = useCallback(() => {
     const title = inputTitle.trim();
@@ -460,107 +571,148 @@ export default function Hero() {
 
                         {/* Kanban Board Panel */}
                         <div className="min-h-0 flex-1 overflow-hidden lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)]">
-                          <LayoutGroup>
-                            <div className="flex h-full gap-2 overflow-hidden md:gap-2.5 lg:gap-[clamp(0.35rem,0.2rem+0.35vh,0.55rem)]">
-                              {COLUMNS.map((col) => {
-                                const colTasks = displayTasksWithStatus.filter(
-                                  (t) => t.displayStatus === col.key,
-                                );
-                                const columnIsActive =
-                                  !autoCyclePaused &&
-                                  phase !== "idle" &&
-                                  col.key === activeColumnKey;
-                                const isJustInsertedColumn =
-                                  justInsertedId &&
-                                  colTasks.some((t) => t.id === justInsertedId);
-                                const laneTintClass = isJustInsertedColumn
-                                  ? "bg-green-500/[0.08]"
-                                  : columnIsActive
-                                    ? operation === "insert"
-                                      ? "bg-green-500/[0.08]"
-                                      : "bg-yellow-500/[0.08]"
-                                    : "bg-white/[0.02]";
+                          <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragStart={handleDragStart}
+                            onDragEnd={handleDragEnd}
+                          >
+                            <LayoutGroup>
+                              <div className="flex h-full gap-2 overflow-hidden md:gap-2.5 lg:gap-[clamp(0.35rem,0.2rem+0.35vh,0.55rem)]">
+                                {COLUMNS.map((col) => {
+                                  const colTasks =
+                                    displayTasksWithStatus.filter(
+                                      (t) => t.displayStatus === col.key,
+                                    );
+                                  const columnIsActive =
+                                    !autoCyclePaused &&
+                                    phase !== "idle" &&
+                                    col.key === activeColumnKey;
+                                  const isJustInsertedColumn =
+                                    justInsertedId &&
+                                    colTasks.some(
+                                      (t) => t.id === justInsertedId,
+                                    );
+                                  const laneTintClass = isJustInsertedColumn
+                                    ? "bg-green-500/[0.08]"
+                                    : columnIsActive
+                                      ? operation === "insert"
+                                        ? "bg-green-500/[0.08]"
+                                        : "bg-yellow-500/[0.08]"
+                                      : "bg-white/[0.02]";
 
-                                return (
-                                  <div
-                                    key={col.key}
-                                    className={`flex flex-1 flex-col overflow-hidden rounded-lg border border-white/5 p-2 lg:p-[clamp(0.35rem,0.25rem+0.25vh,0.5rem)] ${laneTintClass}`}
-                                  >
-                                    <div className="mb-2 flex items-center gap-1.5 lg:mb-1">
-                                      <p className="text-[0.625rem] font-medium uppercase tracking-[0.1em] text-[#6a685f] md:text-[0.6875rem]">
-                                        {col.label}
-                                      </p>
-                                      <span className="text-[0.625rem] text-[#535149]">
-                                        {colTasks.length}
-                                      </span>
-                                    </div>
-                                    <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto lg:gap-1">
-                                      {colTasks.map((task) => {
-                                        const isAutoActive =
-                                          task.id === activeRowId &&
-                                          phase === "active";
-                                        const isJustInserted =
-                                          task.id === justInsertedId;
-                                        const isActive =
-                                          isAutoActive || isJustInserted;
-                                        const cardShimmer = isJustInserted
-                                          ? DEMO_ACCENTS.greenSoft
-                                          : shimmerColor;
-                                        return (
-                                          <motion.div
-                                            key={task.id}
-                                            layoutId={`kanban-${task.id}`}
-                                            layout
-                                            initial={
-                                              task.id === "6" ||
-                                              task.id.startsWith("user-")
-                                                ? { opacity: 0, scale: 0.95 }
-                                                : false
-                                            }
-                                            animate={{
-                                              opacity: 1,
-                                              scale: 1,
-                                              backgroundColor: isActive
-                                                ? cardShimmer
-                                                : "rgba(33,31,21,1)",
-                                            }}
-                                            transition={{
-                                              layout: {
-                                                duration: 0.45,
-                                                ease: [0.22, 1, 0.36, 1],
-                                              },
-                                              opacity: {
-                                                duration: 0.2,
-                                                ease: [0.22, 1, 0.36, 1],
-                                              },
-                                              scale: {
-                                                duration: 0.2,
-                                                ease: [0.22, 1, 0.36, 1],
-                                              },
-                                              backgroundColor: {
-                                                duration: 0.24,
-                                                ease: [0.22, 1, 0.36, 1],
-                                              },
-                                            }}
-                                            className="rounded-md border border-[#302d22] px-2 py-1.5 md:px-2.5 md:py-2 lg:px-[clamp(0.35rem,0.25rem+0.2vh,0.45rem)] lg:py-[clamp(0.25rem,0.2rem+0.2vh,0.4rem)]"
-                                          >
-                                            <p className="truncate text-[0.6875rem] text-[#d8d7d1] md:text-[0.75rem] lg:text-[0.6875rem]">
-                                              {task.title}
-                                            </p>
-                                            <div className="mt-1 flex items-center">
-                                              <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-white/[0.07] text-[0.5rem] leading-none text-[#8c8a80] lg:h-[14px] lg:w-[14px]">
-                                                {task.assignee.charAt(0)}
-                                              </span>
-                                            </div>
-                                          </motion.div>
-                                        );
-                                      })}
-                                    </div>
+                                  return (
+                                    <DroppableColumn
+                                      key={col.key}
+                                      id={col.key}
+                                      className={`flex flex-1 flex-col overflow-hidden rounded-lg border border-white/5 p-2 lg:p-[clamp(0.35rem,0.25rem+0.25vh,0.5rem)] transition-colors duration-150 ${laneTintClass}`}
+                                    >
+                                      <div className="mb-2 flex items-center gap-1.5 lg:mb-1">
+                                        <p className="text-[0.625rem] font-medium uppercase tracking-[0.1em] text-[#6a685f] md:text-[0.6875rem]">
+                                          {col.label}
+                                        </p>
+                                        <span className="text-[0.625rem] text-[#535149]">
+                                          {colTasks.length}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto lg:gap-1">
+                                        {colTasks.map((task) => {
+                                          const isAutoActive =
+                                            task.id === activeRowId &&
+                                            phase === "active";
+                                          const isJustInserted =
+                                            task.id === justInsertedId;
+                                          const isActive =
+                                            isAutoActive || isJustInserted;
+                                          const cardShimmer = isJustInserted
+                                            ? DEMO_ACCENTS.greenSoft
+                                            : shimmerColor;
+                                          return (
+                                            <DraggableTaskCard
+                                              key={task.id}
+                                              task={task}
+                                              isDragging={
+                                                activeTaskId === task.id
+                                              }
+                                            >
+                                              <motion.div
+                                                layoutId={`kanban-${task.id}`}
+                                                layout
+                                                initial={
+                                                  task.id === "6" ||
+                                                  task.id.startsWith("user-")
+                                                    ? {
+                                                        opacity: 0,
+                                                        scale: 0.95,
+                                                      }
+                                                    : false
+                                                }
+                                                animate={{
+                                                  opacity: 1,
+                                                  scale: 1,
+                                                  backgroundColor: isActive
+                                                    ? cardShimmer
+                                                    : "rgba(33,31,21,1)",
+                                                }}
+                                                transition={{
+                                                  layout: {
+                                                    duration: 0.45,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                  opacity: {
+                                                    duration: 0.2,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                  scale: {
+                                                    duration: 0.2,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                  backgroundColor: {
+                                                    duration: 0.24,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                }}
+                                                className="rounded-md border border-[#302d22] px-2 py-1.5 md:px-2.5 md:py-2 lg:px-[clamp(0.35rem,0.25rem+0.2vh,0.45rem)] lg:py-[clamp(0.25rem,0.2rem+0.2vh,0.4rem)]"
+                                              >
+                                                <p className="truncate text-[0.6875rem] text-[#d8d7d1] md:text-[0.75rem] lg:text-[0.6875rem]">
+                                                  {task.title}
+                                                </p>
+                                                <div className="mt-1 flex items-center">
+                                                  <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-white/[0.07] text-[0.5rem] leading-none text-[#8c8a80] lg:h-[14px] lg:w-[14px]">
+                                                    {task.assignee.charAt(0)}
+                                                  </span>
+                                                </div>
+                                              </motion.div>
+                                            </DraggableTaskCard>
+                                          );
+                                        })}
+                                      </div>
+                                    </DroppableColumn>
+                                  );
+                                })}
+                              </div>
+                            </LayoutGroup>
+                            <DragOverlay>
+                              {draggedTask && (
+                                <div
+                                  className="rounded-md border border-amber-500/30 bg-[#211f15] px-2 py-1.5 shadow-lg shadow-black/40 md:px-2.5 md:py-2 lg:px-[clamp(0.35rem,0.25rem+0.2vh,0.45rem)] lg:py-[clamp(0.25rem,0.2rem+0.2vh,0.4rem)]"
+                                  style={{
+                                    cursor: "grabbing",
+                                    transform: "scale(1.03) rotate(1.5deg)",
+                                  }}
+                                >
+                                  <p className="truncate text-[0.6875rem] text-[#d8d7d1] md:text-[0.75rem] lg:text-[0.6875rem]">
+                                    {draggedTask.title}
+                                  </p>
+                                  <div className="mt-1 flex items-center">
+                                    <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-white/[0.07] text-[0.5rem] leading-none text-[#8c8a80] lg:h-[14px] lg:w-[14px]">
+                                      {draggedTask.assignee.charAt(0)}
+                                    </span>
                                   </div>
-                                );
-                              })}
-                            </div>
-                          </LayoutGroup>
+                                </div>
+                              )}
+                            </DragOverlay>
+                          </DndContext>
                         </div>
                       </div>
 
