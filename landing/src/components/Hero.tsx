@@ -703,14 +703,14 @@ export default function Hero() {
                         </div>
 
                         {/* Database Panel */}
-                        <div className="flex flex-1 flex-col justify-between min-h-[200px] px-3 py-3 md:px-4 md:py-3 lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)] lg:min-h-[calc((var(--hero-panel-max-h)/2)-20px)]">
+                        <div className="flex flex-1 flex-col min-h-[200px] px-3 py-3 md:px-4 md:py-3 lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)] lg:min-h-[calc((var(--hero-panel-max-h)/2)-20px)]">
                           <p
                             className="mb-2 text-[0.625rem] font-medium uppercase tracking-[0.12em] md:mb-2.5 md:text-[0.6875rem] lg:mb-1.5"
                             style={{ color: "var(--demo-text-label)" }}
                           >
                             PostgreSQL
                           </p>
-                          <div className="h-[140px] shrink-0 overflow-x-auto overflow-y-scroll md:h-[156px] lg:h-[clamp(152px)]">
+                          <div className="flex-1 overflow-x-auto overflow-y-scroll md:min-h-[156px]">
                             <table className="w-full text-left text-[0.75rem] md:text-[0.8125rem]">
                               <thead>
                                 <tr className="border-b border-transparent">
@@ -837,7 +837,7 @@ export default function Hero() {
                           </div>
 
                           <div
-                            className="mt-2 border-t pt-2"
+                            className="mt-auto border-t pt-2 sticky bottom-0 left-0 right-0 z-10"
                             style={{ borderColor: "var(--demo-chrome-border)" }}
                           >
                             <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center gap-2 md:gap-2.5 lg:gap-1.5">
