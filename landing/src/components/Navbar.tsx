@@ -24,7 +24,7 @@ export default function Navbar() {
       <div className="mx-auto flex items-center justify-between py-4">
         {/* Logo + Wordmark */}
         <a href="#" className="flex items-center gap-2">
-          <Image src="/syncrabbit-white.png" alt="syncrabbit" width={36} height={36} priority className="h-9 w-9" />
+          <Image src="/syncrabbit-dark.png" alt="syncrabbit" width={36} height={36} priority className="h-9 w-9" />
           <span className="text-[1rem] font-medium text-[#1a1a1a]">syncrabbit</span>
         </a>
 
