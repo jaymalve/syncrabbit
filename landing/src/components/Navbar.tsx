@@ -17,7 +17,7 @@ export default function Navbar() {
     <nav
       className={`fixed top-0 left-0 right-0 z-40 px-6 transition-all duration-300 md:px-12 ${
         scrolled
-          ? "border-b border-[#2a2820] bg-[#1a1910]/90 backdrop-blur-md"
+          ? "border-b border-[#d5d0c4] bg-white/80 backdrop-blur-md"
           : "border-b border-transparent bg-transparent"
       }`}
     >
@@ -25,7 +25,7 @@ export default function Navbar() {
         {/* Logo + Wordmark */}
         <a href="#" className="flex items-center gap-2">
           <Image src="/syncrabbit-white.png" alt="syncrabbit" width={36} height={36} priority className="h-9 w-9" />
-          <span className="text-[1rem] font-medium text-[#FAFAFA]">syncrabbit</span>
+          <span className="text-[1rem] font-medium text-[#1a1a1a]">syncrabbit</span>
         </a>
 
         {/* Nav links: Docs + GitHub on all sizes */}
@@ -34,7 +34,7 @@ export default function Navbar() {
             <a
               key={link.label}
               href={link.href}
-              className="text-sm text-[#A1A1AA] transition-colors"
+              className="text-sm text-[#3a3a3a] transition-colors"
             >
               {link.label}
             </a>
@@ -44,7 +44,7 @@ export default function Navbar() {
         {/* CTA: desktop only (hidden on mobile) */}
         <a
           href="#install"
-          className="hidden rounded-full bg-[#FAFAFA] px-5 py-2 text-sm font-medium text-[#1a1910] transition-all md:inline-block"
+          className="hidden rounded-full bg-[#1a1a1a] px-5 py-2 text-sm font-medium text-[#FAFAFA] transition-all md:inline-block"
         >
           Install
         </a>

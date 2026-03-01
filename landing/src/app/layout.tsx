@@ -27,8 +27,21 @@ export default function RootLayout({
       <body
         className="min-h-screen antialiased font-sans"
       >
+        {/* Full-page backdrop */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0"
+          style={{
+            backgroundImage: "url(/hero-backdrop1.png)",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+          }}
+        />
         <div className="noise-overlay" aria-hidden="true" />
-        <TooltipProvider>{children}</TooltipProvider>
+        <div className="relative z-10">
+          <TooltipProvider>{children}</TooltipProvider>
+        </div>
       </body>
     </html>
   );

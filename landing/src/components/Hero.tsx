@@ -516,15 +516,15 @@ export default function Hero() {
       <div className="relative">
         <div className="flex flex-col items-center gap-10 lg:flex-row lg:gap-7 xl:gap-8">
           {/* Left column: headline + description + CTA + install */}
-          <div className="flex min-w-0 flex-col lg:w-[35%] lg:shrink-0">
+          <div className="flex min-w-0 flex-col lg:w-[35%] lg:shrink-0 rounded-2xl bg-white/50 backdrop-blur-xl border border-white/30 p-6 shadow-lg">
             <FadeInUp>
-              <h1 className="text-[1.6rem] font-medium tracking-tighter text-[#FAFAFA] md:text-[2.2rem] lg:max-w-[330px] lg:text-[2.25rem] leading-[1.1]">
+              <h1 className="text-[1.6rem] font-medium tracking-tighter text-[#1a1a1a] md:text-[2.2rem] lg:max-w-[330px] lg:text-[2.25rem] leading-[1.1]">
                 The easiest real-time you&apos;ll ever ship.
               </h1>
             </FadeInUp>
 
             <FadeInUp delay={0.1}>
-              <p className="mt-4 max-w-[420px] text-[0.9375rem] leading-relaxed text-[#A1A1AA] lg:mt-3 lg:max-w-[330px] lg:text-[0.84rem]">
+              <p className="mt-4 max-w-[420px] text-[0.9375rem] leading-relaxed text-[#4a4a4a] lg:mt-3 lg:max-w-[330px] lg:text-[0.84rem]">
                 Real-time sync for PostgreSQL. No backend changes. Just React
                 hooks that stay alive.
               </p>
@@ -540,12 +540,12 @@ export default function Hero() {
                   className="w-full"
                 >
                   <div className="overflow-x-auto pb-2">
-                    <TabsList className="h-auto w-max rounded-full border border-[#2a2820] bg-[#1a1910] p-1 lg:p-0.5">
+                    <TabsList className="h-auto w-max rounded-full border border-[#c5c0b4] bg-white/60 backdrop-blur-sm p-1 lg:p-0.5">
                       {FRAMEWORK_OPTIONS.map((framework) => (
                         <TabsTrigger
                           key={framework.key}
                           value={framework.key}
-                          className="h-auto shrink-0 rounded-full border border-transparent px-4 py-2 text-sm font-medium text-[#A1A1AA] transition-colors data-[state=active]:border-[#FAFAFA] data-[state=active]:bg-[#FAFAFA] data-[state=active]:text-[#13130a] lg:px-3 lg:py-1.5 lg:text-[0.78rem]"
+                          className="h-auto shrink-0 rounded-full border border-transparent px-4 py-2 text-sm font-medium text-[#5a5a5a] transition-colors data-[state=active]:border-[#1a1a1a] data-[state=active]:bg-[#1a1a1a] data-[state=active]:text-[#FAFAFA] lg:px-3 lg:py-1.5 lg:text-[0.78rem]"
                         >
                           {framework.label}
                         </TabsTrigger>
@@ -559,10 +559,10 @@ export default function Hero() {
                       value={framework.key}
                       className="mt-3 lg:mt-2.5"
                     >
-                      <div className="overflow-hidden rounded-xl border border-[#2a2820] bg-[#0f0f0f]">
-                        <div className="flex items-center justify-between gap-3 border-b border-[#2a2820] px-3 py-2 lg:px-2.5 lg:py-1.5">
+                      <div className="overflow-hidden rounded-xl border border-[#c5c0b4] bg-white/60 backdrop-blur-sm">
+                        <div className="flex items-center justify-between gap-3 border-b border-[#c5c0b4] px-3 py-2 lg:px-2.5 lg:py-1.5">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#2a2820] bg-[#151515] text-[#8a8a8a] lg:h-5 lg:w-5">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#c5c0b4] bg-white/50 text-[#4a4a4a] lg:h-5 lg:w-5">
                               <Terminal className="h-3.5 w-3.5" />
                             </span>
                             <Tabs
@@ -575,12 +575,12 @@ export default function Hero() {
                               className="min-w-0"
                             >
                               <div className="overflow-x-auto">
-                                <TabsList className="h-auto min-w-max gap-1 rounded-lg border border-[#2a2820] bg-[#151515] p-1 lg:p-0.5">
+                                <TabsList className="h-auto min-w-max gap-1 rounded-lg border border-[#c5c0b4] bg-white/50 p-1 lg:p-0.5">
                                   {PACKAGE_MANAGER_OPTIONS.map((manager) => (
                                     <TabsTrigger
                                       key={manager.key}
                                       value={manager.key}
-                                      className="h-7 rounded-md px-2.5 py-1 text-sm text-[#8a8a8a] data-[state=active]:border-[#3a3a3a] data-[state=active]:bg-[#0f0f0f] data-[state=active]:text-[#e5e5e5] lg:h-6 lg:px-2 lg:text-[0.72rem]"
+                                      className="h-7 rounded-md px-2.5 py-1 text-sm text-[#6a6a6a] data-[state=active]:border-[#c5c0b4] data-[state=active]:bg-white/80 data-[state=active]:text-[#1a1a1a] lg:h-6 lg:px-2 lg:text-[0.72rem]"
                                     >
                                       {manager.label}
                                     </TabsTrigger>
@@ -593,7 +593,7 @@ export default function Hero() {
                           <button
                             type="button"
                             onClick={handleCopyCommand}
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-transparent text-[#8a8a8a] transition-colors hover:border-[#2a2820] hover:bg-[#151515] hover:text-[#e5e5e5] lg:h-7 lg:w-7"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-transparent text-[#6a6a6a] transition-colors hover:border-[#c5c0b4] hover:bg-white/50 hover:text-[#1a1a1a] lg:h-7 lg:w-7"
                             aria-label={
                               copied ? "Copied" : "Copy install command"
                             }
@@ -606,8 +606,8 @@ export default function Hero() {
                           </button>
                         </div>
 
-                        <div className="px-4 py-4 lg:px-3 lg:py-2.5">
-                          <code className="block truncate font-mono text-sm text-[#9b9b9b] lg:text-[0.76rem]">
+                        <div className="px-4 py-4 lg:px-3 lg:py-2.5 bg-white/40">
+                          <code className="block truncate font-mono text-sm text-[#3a3a3a] lg:text-[0.76rem]">
                             {buildInstallCommand(
                               selectedPackageManager,
                               framework.packageName,
@@ -631,7 +631,7 @@ export default function Hero() {
                   className="pointer-events-none absolute inset-0 z-0"
                 >
                   <Image
-                    src="/hero-backdrop.png"
+                    src="/hero-backdrop1.png"
                     alt=""
                     fill
                     sizes="(min-width: 1280px) 720px, (min-width: 1024px) 60vw, 100vw"
@@ -639,7 +639,6 @@ export default function Hero() {
                     priority
                   />
                 </div>
-
                 <div className="relative z-10 h-full px-2 py-2 md:px-3 md:py-3 lg:px-[clamp(0.7rem,0.45rem+0.8vh,1rem)] lg:py-[clamp(0.7rem,0.45rem+0.8vh,1rem)]">
                   <div className="relative overflow-hidden rounded-xl border border-[#302d22] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)] h-full">
                     {/* Interactive Demo Badge */}
