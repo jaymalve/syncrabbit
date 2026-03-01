@@ -179,6 +179,29 @@ export default function Hero() {
   const [nextId, setNextId] = useState(4);
   const [justInsertedId, setJustInsertedId] = useState<string | null>(null);
 
+  // Hint system — animated cursor, badge, typewriter all dismiss on first interaction
+  const [hintsVisible, setHintsVisible] = useState(true);
+  const hintsVisibleRef = useRef(true);
+
+  // Animated cursor
+  const [cursorPhase, setCursorPhase] = useState<
+    "hidden" | "playing" | "done"
+  >("hidden");
+  const cursorCoordsRef = useRef({
+    startX: 0,
+    startY: 0,
+    endX: 0,
+    endY: 0,
+  });
+  const kanbanRef = useRef<HTMLDivElement>(null);
+  const cursorDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  // Typewriter placeholder
+  const [typewriterText, setTypewriterText] = useState("");
+  const typewriterActiveRef = useRef(true);
+
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const justInsertedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -260,6 +283,14 @@ export default function Hero() {
 
   const handleUserInteraction = useCallback(() => {
     setAutoCyclePaused(true);
+
+    // Dismiss all hints on first interaction
+    if (hintsVisibleRef.current) {
+      hintsVisibleRef.current = false;
+      setHintsVisible(false);
+      typewriterActiveRef.current = false;
+      setTypewriterText("");
+    }
 
     if (inactivityTimerRef.current) {
       clearTimeout(inactivityTimerRef.current);
@@ -404,12 +435,76 @@ export default function Hero() {
     }
   }, [selectedCommand]);
 
+  // Animated cursor — start after 2s, measure kanban container for coordinates
+  useEffect(() => {
+    cursorDelayTimerRef.current = setTimeout(() => {
+      if (!hintsVisibleRef.current || !kanbanRef.current) return;
+      const rect = kanbanRef.current.getBoundingClientRect();
+      const col1CenterX = rect.left + rect.width * 0.165;
+      const firstCardY = rect.top + 60;
+      const col2CenterX = rect.left + rect.width * 0.5;
+      cursorCoordsRef.current = {
+        startX: col1CenterX,
+        startY: firstCardY,
+        endX: col2CenterX,
+        endY: firstCardY + 10,
+      };
+      setCursorPhase("playing");
+    }, 2000);
+    return () => {
+      if (cursorDelayTimerRef.current)
+        clearTimeout(cursorDelayTimerRef.current);
+    };
+  }, []);
+
+  // Typewriter placeholder
+  useEffect(() => {
+    const phrases = ["Try adding a task...", "Type a task name..."];
+    let phraseIndex = 0;
+    let charIndex = 0;
+    let isDeleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      if (!typewriterActiveRef.current) {
+        setTypewriterText("");
+        return;
+      }
+      const phrase = phrases[phraseIndex];
+      if (!isDeleting) {
+        charIndex++;
+        setTypewriterText(phrase.slice(0, charIndex));
+        if (charIndex === phrase.length) {
+          isDeleting = true;
+          timer = setTimeout(tick, 1400);
+          return;
+        }
+        timer = setTimeout(tick, 60);
+      } else {
+        charIndex--;
+        setTypewriterText(phrase.slice(0, charIndex));
+        if (charIndex === 0) {
+          isDeleting = false;
+          phraseIndex = (phraseIndex + 1) % phrases.length;
+          timer = setTimeout(tick, 500);
+          return;
+        }
+        timer = setTimeout(tick, 35);
+      }
+    };
+
+    timer = setTimeout(tick, 1200);
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
       if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
       if (justInsertedTimerRef.current)
         clearTimeout(justInsertedTimerRef.current);
+      if (cursorDelayTimerRef.current)
+        clearTimeout(cursorDelayTimerRef.current);
     };
   }, []);
 
@@ -547,6 +642,42 @@ export default function Hero() {
 
                 <div className="relative z-10 h-full px-2 py-2 md:px-3 md:py-3 lg:px-[clamp(0.7rem,0.45rem+0.8vh,1rem)] lg:py-[clamp(0.7rem,0.45rem+0.8vh,1rem)]">
                   <div className="relative overflow-hidden rounded-xl border border-[#302d22] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)] h-full">
+                    {/* Interactive Demo Badge */}
+                    <AnimatePresence>
+                      {hintsVisible && (
+                        <motion.div
+                          key="demo-badge"
+                          initial={{ opacity: 0, scale: 0.9, y: -4 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.85, y: -4 }}
+                          transition={{
+                            duration: 0.25,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          className="absolute top-10 right-2 z-20 flex items-center gap-1.5 rounded-full border border-primary/20 bg-[#1a1910]/90 px-2.5 py-1 pointer-events-none"
+                          style={{ backdropFilter: "blur(4px)" }}
+                        >
+                          {/* <motion.span
+                            // animate={{
+                            //   boxShadow: [
+                            //     "0 0 0 0 rgba(234,179,8,0)",
+                            //     "0 0 6px 2px rgba(234,179,8,0.4)",
+                            //     "0 0 0 0 rgba(234,179,8,0)",
+                            //   ],
+                            // }}
+                            // transition={{
+                            //   duration: 2,
+                            //   repeat: Infinity,
+                            //   ease: "easeInOut",
+                            // }}
+                            className="h-1.5 w-1.5 rounded-full bg-amber-400"
+                          /> */}
+                          <span className="text-[0.825rem] font-medium tracking-wide text-primary">
+                            Try moving tasks!
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                     <div
                       className="grid h-full min-h-0 overflow-hidden"
                       style={{ gridTemplateRows: "1fr 1fr" }}
@@ -570,7 +701,7 @@ export default function Hero() {
                         </div>
 
                         {/* Kanban Board Panel */}
-                        <div className="min-h-0 flex-1 overflow-hidden lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)]">
+                        <div ref={kanbanRef} className="min-h-0 flex-1 overflow-hidden lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)]">
                           <DndContext
                             sensors={sensors}
                             collisionDetection={closestCenter}
@@ -846,9 +977,13 @@ export default function Hero() {
                                   setInputTitle(e.target.value);
                                   handleUserInteraction();
                                 }}
-                                onFocus={handleUserInteraction}
+                                onFocus={() => {
+                                  typewriterActiveRef.current = false;
+                                  setTypewriterText("");
+                                  handleUserInteraction();
+                                }}
                                 onKeyDown={handleInputKeyDown}
-                                placeholder="New task…"
+                                placeholder={typewriterText || "New task…"}
                                 className="min-w-0 flex-1 bg-transparent font-mono text-[0.75rem] text-[#d8d7d1] caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
                               />
                               <select
@@ -910,6 +1045,69 @@ export default function Hero() {
           </div>
         </div>
       </div>
+      {/* Animated cursor hint */}
+      {hintsVisible && cursorPhase === "playing" && (
+        <motion.div
+          style={{
+            position: "fixed",
+            left: cursorCoordsRef.current.startX,
+            top: cursorCoordsRef.current.startY,
+            zIndex: 9999,
+            pointerEvents: "none",
+          }}
+          initial={{ opacity: 0, scale: 1 }}
+          animate={{
+            opacity: [0, 1, 1, 1, 1, 0],
+            scale: [1, 0.85, 0.85, 1, 1, 1],
+            x: [
+              0,
+              0,
+              0,
+              cursorCoordsRef.current.endX -
+                cursorCoordsRef.current.startX,
+              cursorCoordsRef.current.endX -
+                cursorCoordsRef.current.startX,
+              cursorCoordsRef.current.endX -
+                cursorCoordsRef.current.startX,
+            ],
+            y: [
+              0,
+              0,
+              0,
+              cursorCoordsRef.current.endY -
+                cursorCoordsRef.current.startY,
+              cursorCoordsRef.current.endY -
+                cursorCoordsRef.current.startY,
+              cursorCoordsRef.current.endY -
+                cursorCoordsRef.current.startY,
+            ],
+          }}
+          transition={{
+            duration: 2.4,
+            times: [0, 0.13, 0.21, 0.58, 0.71, 1.0],
+            ease: "easeInOut",
+          }}
+          onAnimationComplete={() => {
+            setCursorPhase("done");
+          }}
+        >
+          <svg
+            width="20"
+            height="24"
+            viewBox="0 0 20 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M4 1L4 14.5L7.5 11.5L10.5 18L13 17L10 10.5L14.5 10.5L4 1Z"
+              fill="#FAFAFA"
+              stroke="#13130a"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </motion.div>
+      )}
     </section>
   );
 }
