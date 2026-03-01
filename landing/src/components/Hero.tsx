@@ -514,9 +514,9 @@ export default function Hero() {
       className="relative overflow-hidden pt-[100px] pb-[40px] md:px-12 md:pt-[120px] md:pb-[60px] lg:min-h-[calc(100dvh-72px)] lg:pt-[88px] lg:pb-5"
     >
       <div className="relative">
-        <div className="flex flex-col items-center gap-10 lg:flex-row lg:gap-7 xl:gap-8">
+        <div className="flex flex-col items-center gap-10 lg:flex-row lg:items-stretch lg:gap-0 xl:gap-0">
           {/* Left column: headline + description + CTA + install */}
-          <div className="flex min-w-0 flex-col lg:w-[35%] lg:shrink-0 rounded-2xl bg-white/50 backdrop-blur-xl border border-white/30 p-6 shadow-lg">
+          <div className="flex min-w-0 flex-col justify-center rounded-2xl lg:rounded-r-none bg-white/35 backdrop-blur-xl border border-white/20 lg:border-r-0 p-6 shadow-lg lg:w-[35%] lg:shrink-0">
             <FadeInUp>
               <h1 className="text-[1.6rem] font-medium tracking-tighter text-[#1a1a1a] md:text-[2.2rem] lg:max-w-[330px] lg:text-[2.25rem] leading-[1.1]">
                 The easiest real-time you&apos;ll ever ship.
@@ -625,7 +625,7 @@ export default function Hero() {
           {/* Right column: interactive demo */}
           <div className="min-w-0 h-[70dvh] md:h-[min(calc(100dvh-120px),640px)] lg:flex-1">
             <FadeInUp delay={0.3} className="h-full">
-              <div className="relative overflow-hidden rounded-2xl border border-[#d7d8d3]/70 h-full">
+              <div className="relative overflow-hidden rounded-2xl lg:rounded-l-none border border-[#d7d8d3]/70 lg:border-l-0 h-full">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-0"
