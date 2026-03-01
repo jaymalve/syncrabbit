@@ -15,13 +15,13 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-40 px-6 transition-all duration-300 md:px-12 lg:px-20 ${
+      className={`fixed top-0 left-0 right-0 z-40 px-6 transition-all duration-300 md:px-12 ${
         scrolled
           ? "border-b border-[#2a2820] bg-[#1a1910]/90 backdrop-blur-md"
           : "border-b border-transparent bg-transparent"
       }`}
     >
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between py-4">
+      <div className="mx-auto flex items-center justify-between py-4">
         {/* Logo + Wordmark */}
         <a href="#" className="flex items-center gap-2">
           <Image src="/syncrabbit-white.png" alt="syncrabbit" width={36} height={36} priority className="h-9 w-9" />
