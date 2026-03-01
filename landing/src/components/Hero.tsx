@@ -417,9 +417,9 @@ export default function Hero() {
           </div>
 
           {/* Right column: interactive demo */}
-          <div className="min-w-0 lg:flex-1 md:h-[min(calc(100dvh-120px),640px)]">
-            <FadeInUp delay={0.3}>
-              <div className="relative overflow-hidden rounded-2xl border border-[#d7d8d3]/70 h-[70dvh] md:h-full">
+          <div className="min-w-0 h-[70dvh] md:h-[min(calc(100dvh-120px),640px)] lg:flex-1">
+            <FadeInUp delay={0.3} className="h-full">
+              <div className="relative overflow-hidden rounded-2xl border border-[#d7d8d3]/70 h-full">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-0"
