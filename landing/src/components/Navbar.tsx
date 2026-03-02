@@ -42,12 +42,12 @@ export default function Navbar() {
         </div>
 
         {/* CTA: desktop only (hidden on mobile) */}
-        <a
+        {/* <a
           href="#install"
           className="hidden rounded-full bg-[#1a1a1a] px-5 py-2 text-sm font-medium text-[#FAFAFA] transition-all md:inline-block"
         >
           Install
-        </a>
+        </a> */}
       </div>
     </nav>
   );
