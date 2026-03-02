@@ -1,18 +1,24 @@
 "use client";
 
-import {
-  useEffect,
-  useState,
-  useCallback,
-  useRef,
-  useMemo,
-  type CSSProperties,
-} from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import Image from "next/image";
-import { Check, Copy, Terminal } from "lucide-react";
+import { Check, Copy, Terminal, Plus } from "lucide-react";
 import FadeInUp from "./FadeInUp";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DndContext,
+  DragOverlay,
+  useDraggable,
+  useDroppable,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  type DragStartEvent,
+  type DragEndEvent,
+} from "@dnd-kit/core";
 
 type TaskStatus = "todo" | "in_progress" | "done";
 
@@ -24,11 +30,9 @@ interface Task {
 }
 
 const BASE_TASKS: Task[] = [
-  { id: "1", title: "Design system", status: "done", assignee: "AC" },
+  { id: "1", title: "API endpoints", status: "todo", assignee: "CD" },
   { id: "2", title: "Auth flow", status: "in_progress", assignee: "BP" },
-  { id: "3", title: "API endpoints", status: "todo", assignee: "CD" },
-  { id: "4", title: "Landing page", status: "todo", assignee: "DL" },
-  { id: "5", title: "Setup CI/CD", status: "in_progress", assignee: "EZ" },
+  { id: "3", title: "Design system", status: "done", assignee: "AC" },
 ];
 
 const INSERT_TASK: Task = {
@@ -60,22 +64,6 @@ const DEMO_ACCENTS = {
   greenLane: "rgba(34,197,94,0.08)",
 };
 
-const DEMO_TEXT = {
-  label: "#6a685f",
-  muted: "#8c8a80",
-  body: "#d8d7d1",
-  primary: "#f2f1eb",
-  subtle: "#535149",
-};
-
-const DEMO_CHROME = {
-  base: "#1a1910",
-  active: "#221f15",
-  border: "#302d22",
-  chip: "#13130a",
-  chipText: "#6f6d64",
-};
-
 const SHIMMER_COLORS: Record<Operation, string> = {
   move: DEMO_ACCENTS.amberSoft,
   complete: DEMO_ACCENTS.amberSoft,
@@ -104,7 +92,10 @@ const FRAMEWORK_OPTIONS: Array<{
   { key: "node", label: "Node", packageName: "@syncrabbit/node" },
 ];
 
-const PACKAGE_MANAGER_OPTIONS: Array<{ key: PackageManagerKey; label: string }> = [
+const PACKAGE_MANAGER_OPTIONS: Array<{
+  key: PackageManagerKey;
+  label: string;
+}> = [
   { key: "npm", label: "npm" },
   { key: "pnpm", label: "pnpm" },
   { key: "yarn", label: "yarn" },
@@ -121,6 +112,53 @@ function buildInstallCommand(
   return `bun add ${packageName}`;
 }
 
+function DroppableColumn({
+  id,
+  children,
+  className,
+}: {
+  id: string;
+  children: React.ReactNode;
+  className: string;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`${className} ${isOver ? "ring-1 ring-amber-500/30 bg-amber-500/[0.06]" : ""}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function DraggableTaskCard({
+  task,
+  isDragging,
+  children,
+}: {
+  task: Task;
+  isDragging: boolean;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef } = useDraggable({
+    id: task.id,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      style={{
+        opacity: isDragging ? 0.35 : 1,
+        cursor: isDragging ? "grabbing" : "grab",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function Hero() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [opIndex, setOpIndex] = useState(0);
@@ -132,24 +170,64 @@ export default function Hero() {
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Interactive demo state
+  const [allTasks, setAllTasks] = useState<Task[]>([...BASE_TASKS]);
+  const [autoCyclePaused, setAutoCyclePaused] = useState(false);
+  const [inputTitle, setInputTitle] = useState("");
+  const [inputStatus, setInputStatus] = useState<TaskStatus>("todo");
+  const [inputAssignee, setInputAssignee] = useState("");
+  const [nextId, setNextId] = useState(4);
+  const [justInsertedId, setJustInsertedId] = useState<string | null>(null);
+
+  // Hint system — animated cursor, badge, typewriter all dismiss on first interaction
+  const [hintsVisible, setHintsVisible] = useState(true);
+  const hintsVisibleRef = useRef(true);
+
+  // Animated cursor
+  const [cursorPhase, setCursorPhase] = useState<
+    "hidden" | "playing" | "done"
+  >("hidden");
+  const cursorCoordsRef = useRef({
+    startX: 0,
+    startY: 0,
+    endX: 0,
+    endY: 0,
+  });
+  const kanbanRef = useRef<HTMLDivElement>(null);
+  const cursorDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  // Typewriter placeholder
+  const [typewriterText, setTypewriterText] = useState("");
+  const typewriterActiveRef = useRef(true);
+
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const justInsertedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
   const operation = OPERATIONS[opIndex % 3];
 
   const displayTasks = useMemo(() => {
-    if (operation === "insert" && phase !== "idle") {
-      return [...BASE_TASKS, INSERT_TASK];
+    if (!autoCyclePaused && operation === "insert" && phase !== "idle") {
+      const hasInsertTask = allTasks.some((t) => t.id === "6");
+      return hasInsertTask ? allTasks : [...allTasks, INSERT_TASK];
     }
-    return BASE_TASKS;
-  }, [operation, phase]);
+    return allTasks;
+  }, [operation, phase, allTasks, autoCyclePaused]);
 
   const getDisplayStatus = useCallback(
     (task: Task): TaskStatus => {
-      if (operation === "move" && task.id === "3" && phase !== "idle")
+      if (autoCyclePaused) return task.status;
+      if (operation === "move" && task.id === "1" && phase !== "idle")
         return "in_progress";
-      if (operation === "complete" && task.id === "5" && phase !== "idle")
+      if (operation === "complete" && task.id === "2" && phase !== "idle")
         return "done";
       return task.status;
     },
-    [operation, phase],
+    [operation, phase, autoCyclePaused],
   );
 
   const displayTasksWithStatus = useMemo(
@@ -176,25 +254,153 @@ export default function Hero() {
   }, []);
 
   useEffect(() => {
+    if (autoCyclePaused) {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      timersRef.current.forEach(clearTimeout);
+      setPhase("idle");
+      return;
+    }
+
     let currentIndex = 0;
     runCycle(currentIndex);
 
-    const interval = setInterval(() => {
+    intervalRef.current = setInterval(() => {
       currentIndex = (currentIndex + 1) % 3;
       runCycle(currentIndex);
     }, 3500);
 
     return () => {
       timersRef.current.forEach(clearTimeout);
-      clearInterval(interval);
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     };
-  }, [runCycle]);
+  }, [runCycle, autoCyclePaused]);
+
+  const handleUserInteraction = useCallback(() => {
+    setAutoCyclePaused(true);
+
+    // Dismiss all hints on first interaction
+    if (hintsVisibleRef.current) {
+      hintsVisibleRef.current = false;
+      setHintsVisible(false);
+      typewriterActiveRef.current = false;
+      setTypewriterText("");
+    }
+
+    if (inactivityTimerRef.current) {
+      clearTimeout(inactivityTimerRef.current);
+    }
+    inactivityTimerRef.current = setTimeout(() => {
+      setAutoCyclePaused(false);
+    }, 5000);
+  }, []);
+
+  // Drag-and-drop state & sensors
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 150, tolerance: 5 },
+    }),
+  );
+
+  const handleDragStart = useCallback(
+    (event: DragStartEvent) => {
+      setActiveTaskId(event.active.id as string);
+      handleUserInteraction();
+    },
+    [handleUserInteraction],
+  );
+
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      setActiveTaskId(null);
+
+      if (!over) return;
+
+      const taskId = active.id as string;
+      const newStatus = over.id as TaskStatus;
+
+      const task = allTasks.find((t) => t.id === taskId);
+      if (!task || task.status === newStatus) return;
+
+      setAllTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)),
+      );
+
+      setJustInsertedId(taskId);
+      if (justInsertedTimerRef.current)
+        clearTimeout(justInsertedTimerRef.current);
+      justInsertedTimerRef.current = setTimeout(
+        () => setJustInsertedId(null),
+        1200,
+      );
+
+      handleUserInteraction();
+    },
+    [allTasks, handleUserInteraction],
+  );
+
+  const draggedTask = activeTaskId
+    ? displayTasksWithStatus.find((t) => t.id === activeTaskId)
+    : null;
+
+  const handleTaskSubmit = useCallback(() => {
+    const title = inputTitle.trim();
+    if (!title) return;
+
+    const assignee = inputAssignee.trim().slice(0, 2).toUpperCase() || "??";
+    const taskId = `user-${nextId}`;
+    const newTask: Task = {
+      id: taskId,
+      title,
+      status: inputStatus,
+      assignee,
+    };
+
+    setAllTasks((prev) => [...prev, newTask]);
+    setNextId((prev) => prev + 1);
+    setInputTitle("");
+    setInputAssignee("");
+    setInputStatus("todo");
+
+    setJustInsertedId(taskId);
+    if (justInsertedTimerRef.current)
+      clearTimeout(justInsertedTimerRef.current);
+    justInsertedTimerRef.current = setTimeout(
+      () => setJustInsertedId(null),
+      1200,
+    );
+
+    handleUserInteraction();
+  }, [inputTitle, inputStatus, inputAssignee, nextId, handleUserInteraction]);
+
+  const handleInputKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleTaskSubmit();
+      }
+    },
+    [handleTaskSubmit],
+  );
 
   const shimmerColor = SHIMMER_COLORS[operation];
   const noColor = "rgba(0,0,0,0)";
 
-  const activeRowId =
-    operation === "move" ? "3" : operation === "complete" ? "5" : "6";
+  const activeRowId = autoCyclePaused
+    ? null
+    : operation === "move"
+      ? "1"
+      : operation === "complete"
+        ? "2"
+        : "6";
   const selectedPackageName =
     FRAMEWORK_OPTIONS.find((option) => option.key === selectedFramework)
       ?.packageName ?? FRAMEWORK_OPTIONS[0].packageName;
@@ -202,21 +408,14 @@ export default function Hero() {
     selectedPackageManager,
     selectedPackageName,
   );
-  const activeColumnKey = OPERATION_TARGET_COLUMN[operation];
-  const activeChromePane = operation === "complete" ? "ui" : "db";
-  const demoVars = {
-    "--demo-text-label": DEMO_TEXT.label,
-    "--demo-text-muted": DEMO_TEXT.muted,
-    "--demo-text-body": DEMO_TEXT.body,
-    "--demo-text-primary": DEMO_TEXT.primary,
-    "--demo-text-subtle": DEMO_TEXT.subtle,
-    "--demo-chrome-base": DEMO_CHROME.base,
-    "--demo-chrome-active": DEMO_CHROME.active,
-    "--demo-chrome-border": DEMO_CHROME.border,
-    "--demo-chip-bg": DEMO_CHROME.chip,
-    "--demo-chip-text": DEMO_CHROME.chipText,
-  } as CSSProperties;
-
+  const activeColumnKey = autoCyclePaused
+    ? null
+    : OPERATION_TARGET_COLUMN[operation];
+  const activeChromePane = autoCyclePaused
+    ? "db"
+    : operation === "complete"
+      ? "ui"
+      : "db";
   const handleCopyCommand = useCallback(async () => {
     try {
       if (typeof navigator === "undefined" || !navigator.clipboard) {
@@ -236,515 +435,678 @@ export default function Hero() {
     }
   }, [selectedCommand]);
 
+  // Animated cursor — start after 2s, measure kanban container for coordinates
+  useEffect(() => {
+    cursorDelayTimerRef.current = setTimeout(() => {
+      if (!hintsVisibleRef.current || !kanbanRef.current) return;
+      const rect = kanbanRef.current.getBoundingClientRect();
+      const col1CenterX = rect.left + rect.width * 0.165;
+      const firstCardY = rect.top + 60;
+      const col2CenterX = rect.left + rect.width * 0.5;
+      cursorCoordsRef.current = {
+        startX: col1CenterX,
+        startY: firstCardY,
+        endX: col2CenterX,
+        endY: firstCardY + 10,
+      };
+      setCursorPhase("playing");
+    }, 2000);
+    return () => {
+      if (cursorDelayTimerRef.current)
+        clearTimeout(cursorDelayTimerRef.current);
+    };
+  }, []);
+
+  // Typewriter placeholder
+  useEffect(() => {
+    const phrases = ["Try adding a task...", "Type a task name..."];
+    let phraseIndex = 0;
+    let charIndex = 0;
+    let isDeleting = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      if (!typewriterActiveRef.current) {
+        setTypewriterText("");
+        return;
+      }
+      const phrase = phrases[phraseIndex];
+      if (!isDeleting) {
+        charIndex++;
+        setTypewriterText(phrase.slice(0, charIndex));
+        if (charIndex === phrase.length) {
+          isDeleting = true;
+          timer = setTimeout(tick, 1400);
+          return;
+        }
+        timer = setTimeout(tick, 60);
+      } else {
+        charIndex--;
+        setTypewriterText(phrase.slice(0, charIndex));
+        if (charIndex === 0) {
+          isDeleting = false;
+          phraseIndex = (phraseIndex + 1) % phrases.length;
+          timer = setTimeout(tick, 500);
+          return;
+        }
+        timer = setTimeout(tick, 35);
+      }
+    };
+
+    timer = setTimeout(tick, 1200);
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     return () => {
-      if (copyResetTimerRef.current) {
-        clearTimeout(copyResetTimerRef.current);
-      }
+      if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+      if (justInsertedTimerRef.current)
+        clearTimeout(justInsertedTimerRef.current);
+      if (cursorDelayTimerRef.current)
+        clearTimeout(cursorDelayTimerRef.current);
     };
   }, []);
 
   return (
     <section
       id="install"
-      className="relative overflow-hidden px-6 pt-[100px] pb-[120px] md:px-12 md:pt-[130px] md:pb-[160px] lg:px-20"
+      className="relative overflow-hidden px-4 pt-[100px] pb-[40px] md:px-12 md:pt-[120px] md:pb-[60px] lg:min-h-[calc(100dvh-72px)] lg:pt-[88px] lg:pb-5"
     >
-      <div className="relative mx-auto max-w-[1200px]">
-        <FadeInUp>
-          <h1 className="text-[1.3rem] font-medium tracking-tighter text-[#FAFAFA] md:text-[1.8rem] font-normal leading-[1.1]">
-            The easiest real-time you&apos;ll ever ship.
-          </h1>
-        </FadeInUp>
+      <div className="relative">
+        <div className="flex flex-col items-stretch gap-0 lg:flex-row">
+          {/* Left column: headline + description + CTA + install */}
+          <div className="flex min-w-0 flex-col justify-center rounded-t-2xl rounded-b-none lg:rounded-bl-2xl lg:rounded-tr-none bg-white/35 backdrop-blur-xl border border-white/20 border-b-0 lg:border-b lg:border-r-0 p-6 shadow-lg lg:w-[35%] lg:shrink-0">
+            <FadeInUp>
+              <h1 className="text-[1.6rem] font-medium tracking-tighter text-[#1a1a1a] md:text-[2.2rem] lg:max-w-[330px] lg:text-[2.25rem] leading-[1.1]">
+                The easiest real-time you&apos;ll ever ship.
+              </h1>
+            </FadeInUp>
 
-        <FadeInUp delay={0.2}>
-          <div className="mt-8 max-w-[560px]">
-            <Tabs
-              value={selectedFramework}
-              onValueChange={(value) => setSelectedFramework(value as FrameworkKey)}
-              className="w-full"
-            >
-              <div className="overflow-x-auto pb-2">
-                <TabsList className="h-auto w-max rounded-full border border-[#2a2820] bg-[#1a1910] p-1">
+            <FadeInUp delay={0.1}>
+              <p className="mt-4 max-w-[420px] text-[0.9375rem] leading-relaxed text-[#4a4a4a] lg:mt-3 lg:max-w-[330px] lg:text-[0.84rem]">
+                Real-time sync for PostgreSQL. No backend changes. Just React
+                hooks that stay alive.
+              </p>
+            </FadeInUp>
+
+            <FadeInUp delay={0.2}>
+              <div className="mt-8 lg:mt-4">
+                <Tabs
+                  value={selectedFramework}
+                  onValueChange={(value) =>
+                    setSelectedFramework(value as FrameworkKey)
+                  }
+                  className="w-full"
+                >
+                  <div className="overflow-x-auto pb-2">
+                    <TabsList className="h-auto w-max rounded-full border border-[#c5c0b4] bg-white/60 backdrop-blur-sm p-1 lg:p-0.5">
+                      {FRAMEWORK_OPTIONS.map((framework) => (
+                        <TabsTrigger
+                          key={framework.key}
+                          value={framework.key}
+                          className="h-auto shrink-0 rounded-full border border-transparent px-4 py-2 text-sm font-medium text-[#5a5a5a] transition-colors data-[state=active]:border-[#1a1a1a] data-[state=active]:bg-[#1a1a1a] data-[state=active]:text-[#FAFAFA] lg:px-3 lg:py-1.5 lg:text-[0.78rem]"
+                        >
+                          {framework.label}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </div>
+
                   {FRAMEWORK_OPTIONS.map((framework) => (
-                    <TabsTrigger
+                    <TabsContent
                       key={framework.key}
                       value={framework.key}
-                      className="h-auto shrink-0 rounded-full border border-transparent px-4 py-2 text-sm font-medium text-[#A1A1AA] transition-colors data-[state=active]:border-[#FAFAFA] data-[state=active]:bg-[#FAFAFA] data-[state=active]:text-[#13130a]"
+                      className="mt-3 lg:mt-2.5"
                     >
-                      {framework.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
-
-              {FRAMEWORK_OPTIONS.map((framework) => (
-                <TabsContent key={framework.key} value={framework.key} className="mt-3">
-                  <div className="overflow-hidden rounded-xl border border-[#2a2820] bg-[#0f0f0f]">
-                    <div className="flex items-center justify-between gap-3 border-b border-[#2a2820] px-3 py-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#2a2820] bg-[#151515] text-[#8a8a8a]">
-                          <Terminal className="h-3.5 w-3.5" />
-                        </span>
-                        <Tabs
-                          value={selectedPackageManager}
-                          onValueChange={(value) =>
-                            setSelectedPackageManager(value as PackageManagerKey)
-                          }
-                          className="min-w-0"
-                        >
-                          <div className="overflow-x-auto">
-                            <TabsList className="h-auto min-w-max gap-1 rounded-lg border border-[#2a2820] bg-[#151515] p-1">
-                              {PACKAGE_MANAGER_OPTIONS.map((manager) => (
-                                <TabsTrigger
-                                  key={manager.key}
-                                  value={manager.key}
-                                  className="h-7 rounded-md px-2.5 py-1 text-sm text-[#8a8a8a] data-[state=active]:border-[#3a3a3a] data-[state=active]:bg-[#0f0f0f] data-[state=active]:text-[#e5e5e5]"
-                                >
-                                  {manager.label}
-                                </TabsTrigger>
-                              ))}
-                            </TabsList>
-                          </div>
-                        </Tabs>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleCopyCommand}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-transparent text-[#8a8a8a] transition-colors hover:border-[#2a2820] hover:bg-[#151515] hover:text-[#e5e5e5]"
-                        aria-label={copied ? "Copied" : "Copy install command"}
-                      >
-                        {copied ? (
-                          <Check className="h-4 w-4 text-[#77e2a9]" />
-                        ) : (
-                          <Copy className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="px-4 py-4">
-                      <code className="block truncate font-mono text-sm text-[#9b9b9b]">
-                        {buildInstallCommand(
-                          selectedPackageManager,
-                          framework.packageName,
-                        )}
-                      </code>
-                    </div>
-                  </div>
-                </TabsContent>
-              ))}
-            </Tabs>
-          </div>
-        </FadeInUp>
-
-        {/* Demo window */}
-        <FadeInUp delay={0.3}>
-          <div
-            className="relative mt-16 overflow-hidden rounded-2xl border border-[#d7d8d3]/70 md:mt-20"
-            style={demoVars}
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0"
-            >
-              <Image
-                src="/hero-backdrop.png"
-                alt=""
-                fill
-                sizes="(min-width: 1280px) 1200px, 100vw"
-                className="object-cover object-center"
-                priority
-              />
-            </div>
-
-            <div className="relative z-10 px-2 py-4 md:px-5 md:py-10 lg:px-6 lg:py-12">
-              <div
-                className="relative mx-auto max-w-[1080px] overflow-hidden rounded-xl border bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)]"
-                style={{ borderColor: "var(--demo-chrome-border)" }}
-              >
-                {/* Safari-style tabs (desktop) */}
-                <div
-                  className="hidden border-b md:flex"
-                  style={{ borderColor: "var(--demo-chrome-border)" }}
-                >
-                  {/* DB tab */}
-                  <div
-                    className="flex flex-1 items-center gap-2.5 rounded-tl-xl border-r px-4 py-2.5 transition-colors duration-200"
-                    style={{
-                      borderColor: "var(--demo-chrome-border)",
-                      backgroundColor:
-                        activeChromePane === "db"
-                          ? "var(--demo-chrome-active)"
-                          : "var(--demo-chrome-base)",
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
-                    </div>
-                    <div
-                      className="flex min-w-0 flex-1 items-center rounded-md border px-3 py-1"
-                      style={{
-                        borderColor: "var(--demo-chrome-border)",
-                        backgroundColor: "var(--demo-chip-bg)",
-                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.02)",
-                      }}
-                    >
-                      <span
-                        className="truncate font-mono text-[0.6875rem] md:text-[0.75rem]"
-                        style={{ color: "var(--demo-chip-text)" }}
-                      >
-                        postgresql://db:5432/projects
-                      </span>
-                    </div>
-                  </div>
-                  {/* UI tab */}
-                  <div
-                    className="flex flex-1 items-center gap-2.5 rounded-tr-xl px-4 py-2.5 transition-colors duration-200"
-                    style={{
-                      backgroundColor:
-                        activeChromePane === "ui"
-                          ? "var(--demo-chrome-active)"
-                          : "var(--demo-chrome-base)",
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
-                    </div>
-                    <div
-                      className="flex min-w-0 flex-1 items-center rounded-md border px-3 py-1"
-                      style={{
-                        borderColor: "var(--demo-chrome-border)",
-                        backgroundColor: "var(--demo-chip-bg)",
-                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.02)",
-                      }}
-                    >
-                      <span
-                        className="truncate font-mono text-[0.6875rem] md:text-[0.75rem]"
-                        style={{ color: "var(--demo-chip-text)" }}
-                      >
-                        app.syncrabbit.live
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Demo content: split-screen DB → Kanban */}
-                <div className="flex flex-col md:flex-row">
-                  {/* Mobile: window title bar for DB */}
-                  <div
-                    className="flex md:hidden items-center gap-2.5 rounded-t-xl border-b px-3 py-2"
-                    style={{
-                      borderColor: "var(--demo-chrome-border)",
-                      backgroundColor:
-                        activeChromePane === "db"
-                          ? "var(--demo-chrome-active)"
-                          : "var(--demo-chrome-base)",
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
-                    </div>
-                    <div
-                      className="flex min-w-0 flex-1 items-center rounded-md border px-2.5 py-1"
-                      style={{
-                        borderColor: "var(--demo-chrome-border)",
-                        backgroundColor: "var(--demo-chip-bg)",
-                      }}
-                    >
-                      <span
-                        className="truncate font-mono text-[0.6875rem]"
-                        style={{ color: "var(--demo-chip-text)" }}
-                      >
-                        postgresql://db:5432/projects
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Database Panel */}
-                  <div
-                    className="flex min-h-[350px] flex-1 flex-col border-b p-4 md:min-h-[372px] md:border-b-0 md:border-r md:p-6"
-                    style={{ borderColor: "var(--demo-chrome-border)" }}
-                  >
-                    <p
-                      className="mb-3 text-[0.625rem] font-medium uppercase tracking-[0.12em] md:mb-4 md:text-[0.6875rem]"
-                      style={{ color: "var(--demo-text-label)" }}
-                    >
-                      PostgreSQL
-                    </p>
-                    <div className="h-[280px] overflow-x-auto overflow-y-hidden md:h-[300px]">
-                      <table className="w-full text-left text-[0.75rem] md:text-[0.8125rem]">
-                        <thead>
-                          <tr className="border-b border-transparent">
-                            <th
-                              className="pb-2 pr-4 font-medium uppercase tracking-[0.08em]"
-                              style={{ color: "var(--demo-text-label)" }}
+                      <div className="overflow-hidden rounded-xl border border-[#c5c0b4] bg-white/60 backdrop-blur-sm">
+                        <div className="flex items-center justify-between gap-3 border-b border-[#c5c0b4] px-3 py-2 lg:px-2.5 lg:py-1.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#c5c0b4] bg-white/50 text-[#4a4a4a] lg:h-5 lg:w-5">
+                              <Terminal className="h-3.5 w-3.5" />
+                            </span>
+                            <Tabs
+                              value={selectedPackageManager}
+                              onValueChange={(value) =>
+                                setSelectedPackageManager(
+                                  value as PackageManagerKey,
+                                )
+                              }
+                              className="min-w-0"
                             >
-                              id
-                            </th>
-                            <th
-                              className="pb-2 pr-4 font-medium uppercase tracking-[0.08em]"
-                              style={{ color: "var(--demo-text-label)" }}
-                            >
-                              title
-                            </th>
-                            <th
-                              className="pb-2 pr-4 font-medium uppercase tracking-[0.08em]"
-                              style={{ color: "var(--demo-text-label)" }}
-                            >
-                              status
-                            </th>
-                            <th
-                              className="pb-2 font-medium uppercase tracking-[0.08em]"
-                              style={{ color: "var(--demo-text-label)" }}
-                            >
-                              assignee
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="font-mono text-[0.75rem] md:text-[0.8125rem]">
-                          <AnimatePresence mode="sync">
-                            {displayTasks.map((task) => {
-                              const isActive =
-                                task.id === activeRowId &&
-                                phase === "active";
-                              const status = getDisplayStatus(task);
-
-                              return (
-                                <motion.tr
-                                  key={task.id}
-                                  className="border-b border-transparent last:border-0"
-                                  initial={
-                                    task.id === "6"
-                                      ? { opacity: 0, y: 4 }
-                                      : false
-                                  }
-                                  animate={{
-                                    opacity: 1,
-                                    y: 0,
-                                    backgroundColor: isActive
-                                      ? shimmerColor
-                                      : noColor,
-                                  }}
-                                  exit={{ opacity: 0, y: -4 }}
-                                  transition={{
-                                    opacity: {
-                                      duration: 0.18,
-                                      ease: [0.22, 1, 0.36, 1],
-                                    },
-                                    y: {
-                                      duration: 0.18,
-                                      ease: [0.22, 1, 0.36, 1],
-                                    },
-                                    backgroundColor: {
-                                      duration: 0.24,
-                                      ease: [0.22, 1, 0.36, 1],
-                                    },
-                                  }}
-                                  layout="position"
-                                >
-                                  <td
-                                    className="py-2 pr-4 md:py-2.5"
-                                    style={{ color: "var(--demo-text-subtle)" }}
-                                  >
-                                    {task.id}
-                                  </td>
-                                  <td
-                                    className="py-2 pr-4 md:py-2.5"
-                                    style={{
-                                      color: isActive
-                                        ? "var(--demo-text-primary)"
-                                        : "var(--demo-text-body)",
-                                    }}
-                                  >
-                                    {task.title}
-                                  </td>
-                                  <td className="py-2 pr-4 md:py-2.5">
-                                    <span
-                                      style={{
-                                        color: isActive
-                                          ? "var(--demo-text-primary)"
-                                          : "var(--demo-text-muted)",
-                                      }}
+                              <div className="overflow-x-auto">
+                                <TabsList className="h-auto min-w-max gap-1 rounded-lg border border-[#c5c0b4] bg-white/50 p-1 lg:p-0.5">
+                                  {PACKAGE_MANAGER_OPTIONS.map((manager) => (
+                                    <TabsTrigger
+                                      key={manager.key}
+                                      value={manager.key}
+                                      className="h-7 rounded-md px-2.5 py-1 text-sm text-[#6a6a6a] data-[state=active]:border-[#c5c0b4] data-[state=active]:bg-white/80 data-[state=active]:text-[#1a1a1a] lg:h-6 lg:px-2 lg:text-[0.72rem]"
                                     >
-                                      {STATUS_LABELS[status]}
-                                    </span>
-                                  </td>
-                                  <td
-                                    className="py-2 md:py-2.5"
-                                    style={{ color: "var(--demo-text-muted)" }}
-                                  >
-                                    {task.assignee}
-                                  </td>
-                                </motion.tr>
-                              );
-                            })}
-                          </AnimatePresence>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Mobile: window title bar for React UI */}
-                  <div
-                    className="flex md:hidden items-center gap-2.5 border-b px-3 py-2"
-                    style={{
-                      borderColor: "var(--demo-chrome-border)",
-                      backgroundColor:
-                        activeChromePane === "ui"
-                          ? "var(--demo-chrome-active)"
-                          : "var(--demo-chrome-base)",
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
-                      <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
-                    </div>
-                    <div
-                      className="flex min-w-0 flex-1 items-center rounded-md border px-2.5 py-1"
-                      style={{
-                        borderColor: "var(--demo-chrome-border)",
-                        backgroundColor: "var(--demo-chip-bg)",
-                      }}
-                    >
-                      <span
-                        className="truncate font-mono text-[0.6875rem]"
-                        style={{ color: "var(--demo-chip-text)" }}
-                      >
-                        app.syncrabbit.live
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Kanban Board Panel */}
-                  <div className="flex min-h-[350px] flex-1 flex-col p-4 md:min-h-[372px] md:p-6">
-                    <p
-                      className="mb-3 text-[0.625rem] font-medium uppercase tracking-[0.12em] md:mb-4 md:text-[0.6875rem]"
-                      style={{ color: "var(--demo-text-label)" }}
-                    >
-                      React UI
-                    </p>
-                    <LayoutGroup>
-                      <div className="flex h-[280px] gap-2 overflow-hidden md:h-[300px] md:gap-2.5">
-                        {COLUMNS.map((col) => {
-                          const colTasks = displayTasksWithStatus.filter(
-                            (t) => t.displayStatus === col.key,
-                          );
-                          const columnIsActive =
-                            phase !== "idle" && col.key === activeColumnKey;
-                          const laneTint = columnIsActive
-                            ? operation === "insert"
-                              ? DEMO_ACCENTS.greenLane
-                              : DEMO_ACCENTS.amberLane
-                            : "rgba(255,255,255,0.02)";
-
-                          return (
-                            <div
-                              key={col.key}
-                              className="flex flex-1 flex-col overflow-hidden rounded-lg border p-2"
-                              style={{
-                                borderColor: "rgba(255,255,255,0.05)",
-                                backgroundColor: laneTint,
-                              }}
-                            >
-                              <div className="mb-2 flex items-center gap-1.5">
-                                <p
-                                  className="text-[0.625rem] font-medium uppercase tracking-[0.1em] md:text-[0.6875rem]"
-                                  style={{ color: "var(--demo-text-label)" }}
-                                >
-                                  {col.label}
-                                </p>
-                                <span
-                                  className="text-[0.625rem]"
-                                  style={{ color: "var(--demo-text-subtle)" }}
-                                >
-                                  {colTasks.length}
-                                </span>
+                                      {manager.label}
+                                    </TabsTrigger>
+                                  ))}
+                                </TabsList>
                               </div>
-                              <div className="flex flex-1 flex-col gap-1.5 overflow-hidden">
-                                {colTasks.map((task) => {
-                                  const isActive =
-                                    task.id === activeRowId &&
-                                    phase === "active";
+                            </Tabs>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handleCopyCommand}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-transparent text-[#6a6a6a] transition-colors hover:border-[#c5c0b4] hover:bg-white/50 hover:text-[#1a1a1a] lg:h-7 lg:w-7"
+                            aria-label={
+                              copied ? "Copied" : "Copy install command"
+                            }
+                          >
+                            {copied ? (
+                              <Check className="h-4 w-4 text-[#77e2a9]" />
+                            ) : (
+                              <Copy className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="px-4 py-4 lg:px-3 lg:py-2.5 bg-white/40">
+                          <code className="block truncate font-mono text-sm text-[#3a3a3a] lg:text-[0.76rem]">
+                            {buildInstallCommand(
+                              selectedPackageManager,
+                              framework.packageName,
+                            )}
+                          </code>
+                        </div>
+                      </div>
+                    </TabsContent>
+                  ))}
+                </Tabs>
+              </div>
+            </FadeInUp>
+          </div>
+
+          {/* Right column: interactive demo */}
+          <div className="min-w-0 h-[70dvh] md:h-[min(calc(100dvh-120px),640px)] lg:flex-1">
+            <FadeInUp delay={0.3} className="h-full">
+              <div className="relative overflow-hidden rounded-b-2xl rounded-t-none lg:rounded-tr-2xl lg:rounded-bl-none border border-[#d7d8d3]/70 border-t-0 lg:border-t lg:border-l-0 h-full">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0"
+                >
+                  <Image
+                    src="/hero-backdrop1.png"
+                    alt=""
+                    fill
+                    sizes="(min-width: 1280px) 720px, (min-width: 1024px) 60vw, 100vw"
+                    className="object-cover object-center"
+                    priority
+                  />
+                </div>
+                <div className="relative z-10 h-full px-2 py-2 md:px-3 md:py-3 lg:px-[clamp(0.7rem,0.45rem+0.8vh,1rem)] lg:py-[clamp(0.7rem,0.45rem+0.8vh,1rem)]">
+                  <div className="relative overflow-hidden rounded-xl border border-[#302d22] bg-[#13130a] shadow-[0_24px_80px_rgba(0,0,0,0.42)] h-full">
+                    {/* Interactive Demo Badge */}
+                    <AnimatePresence>
+                      {hintsVisible && (
+                        <motion.div
+                          key="demo-badge"
+                          initial={{ opacity: 0, scale: 0.9, y: -4 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.85, y: -4 }}
+                          transition={{
+                            duration: 0.25,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          className="absolute top-10 right-2 z-20 flex items-center gap-1.5 rounded-full border border-primary/20 bg-[#1a1910]/90 px-2.5 py-1 pointer-events-none"
+                          style={{ backdropFilter: "blur(4px)" }}
+                        >
+                          {/* <motion.span
+                            // animate={{
+                            //   boxShadow: [
+                            //     "0 0 0 0 rgba(234,179,8,0)",
+                            //     "0 0 6px 2px rgba(234,179,8,0.4)",
+                            //     "0 0 0 0 rgba(234,179,8,0)",
+                            //   ],
+                            // }}
+                            // transition={{
+                            //   duration: 2,
+                            //   repeat: Infinity,
+                            //   ease: "easeInOut",
+                            // }}
+                            className="h-1.5 w-1.5 rounded-full bg-amber-400"
+                          /> */}
+                          <span className="text-[0.825rem] font-medium tracking-wide text-primary">
+                            Try moving tasks!
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                    <div
+                      className="grid h-full min-h-0 overflow-hidden"
+                      style={{ gridTemplateRows: "1fr 1fr" }}
+                    >
+                      {/* Top Panel - React UI */}
+                      <div className="flex min-h-0 flex-col overflow-hidden">
+                        {/* React UI title bar */}
+                        <div
+                          className={`flex items-center gap-2.5 rounded-t-xl border-b border-[#302d22] px-3 py-2 transition-colors duration-200 lg:gap-2 lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.35rem,0.2rem+0.35vh,0.5rem)] ${activeChromePane === "ui" ? "bg-[#221f15]" : "bg-[#1a1910]"}`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                            <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                            <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                          </div>
+                          <div className="flex min-w-0 flex-1 items-center rounded-md border border-[#302d22] bg-[#13130a] px-3 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
+                            <span className="truncate font-mono text-[0.6875rem] text-[#6f6d64] md:text-[0.75rem]">
+                              app.syncrabbit.live
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Kanban Board Panel */}
+                        <div ref={kanbanRef} className="min-h-0 flex-1 overflow-hidden lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)]">
+                          <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragStart={handleDragStart}
+                            onDragEnd={handleDragEnd}
+                          >
+                            <LayoutGroup>
+                              <div className="flex h-full gap-2 overflow-hidden md:gap-2.5 lg:gap-[clamp(0.35rem,0.2rem+0.35vh,0.55rem)]">
+                                {COLUMNS.map((col) => {
+                                  const colTasks =
+                                    displayTasksWithStatus.filter(
+                                      (t) => t.displayStatus === col.key,
+                                    );
+                                  const columnIsActive =
+                                    !autoCyclePaused &&
+                                    phase !== "idle" &&
+                                    col.key === activeColumnKey;
+                                  const isJustInsertedColumn =
+                                    justInsertedId &&
+                                    colTasks.some(
+                                      (t) => t.id === justInsertedId,
+                                    );
+                                  const laneTintClass = isJustInsertedColumn
+                                    ? "bg-green-500/[0.08]"
+                                    : columnIsActive
+                                      ? operation === "insert"
+                                        ? "bg-green-500/[0.08]"
+                                        : "bg-yellow-500/[0.08]"
+                                      : "bg-white/[0.02]";
+
                                   return (
-                                    <motion.div
-                                      key={task.id}
-                                      layoutId={`kanban-${task.id}`}
-                                      layout
-                                      initial={
-                                        task.id === "6"
-                                          ? { opacity: 0, scale: 0.95 }
-                                          : false
-                                      }
-                                      animate={{
-                                        opacity: 1,
-                                        scale: 1,
-                                        backgroundColor: isActive
-                                          ? shimmerColor
-                                          : "rgba(33,31,21,1)",
-                                      }}
-                                      transition={{
-                                        layout: {
-                                          duration: 0.45,
-                                          ease: [0.22, 1, 0.36, 1],
-                                        },
-                                        opacity: {
-                                          duration: 0.2,
-                                          ease: [0.22, 1, 0.36, 1],
-                                        },
-                                        scale: {
-                                          duration: 0.2,
-                                          ease: [0.22, 1, 0.36, 1],
-                                        },
-                                        backgroundColor: {
-                                          duration: 0.24,
-                                          ease: [0.22, 1, 0.36, 1],
-                                        },
-                                      }}
-                                      className="rounded-md border px-2 py-1.5 md:px-2.5 md:py-2"
-                                      style={{
-                                        borderColor: "var(--demo-chrome-border)",
-                                      }}
+                                    <DroppableColumn
+                                      key={col.key}
+                                      id={col.key}
+                                      className={`flex flex-1 flex-col overflow-hidden rounded-lg border border-white/5 p-2 lg:p-[clamp(0.35rem,0.25rem+0.25vh,0.5rem)] transition-colors duration-150 ${laneTintClass}`}
                                     >
-                                      <p
-                                        className="truncate text-[0.6875rem] md:text-[0.75rem]"
-                                        style={{ color: "var(--demo-text-body)" }}
-                                      >
-                                        {task.title}
-                                      </p>
-                                      <div className="mt-1 flex items-center">
-                                        <span
-                                          className="flex h-[16px] w-[16px] items-center justify-center rounded-full text-[0.5rem] leading-none"
-                                          style={{
-                                            backgroundColor: "rgba(255,255,255,0.07)",
-                                            color: "var(--demo-text-muted)",
-                                          }}
-                                        >
-                                          {task.assignee.charAt(0)}
+                                      <div className="mb-2 flex items-center gap-1.5 lg:mb-1">
+                                        <p className="text-[0.625rem] font-medium uppercase tracking-[0.1em] text-[#6a685f] md:text-[0.6875rem]">
+                                          {col.label}
+                                        </p>
+                                        <span className="text-[0.625rem] text-[#535149]">
+                                          {colTasks.length}
                                         </span>
                                       </div>
-                                    </motion.div>
+                                      <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto lg:gap-1">
+                                        {colTasks.map((task) => {
+                                          const isAutoActive =
+                                            task.id === activeRowId &&
+                                            phase === "active";
+                                          const isJustInserted =
+                                            task.id === justInsertedId;
+                                          const isActive =
+                                            isAutoActive || isJustInserted;
+                                          const cardShimmer = isJustInserted
+                                            ? DEMO_ACCENTS.greenSoft
+                                            : shimmerColor;
+                                          return (
+                                            <DraggableTaskCard
+                                              key={task.id}
+                                              task={task}
+                                              isDragging={
+                                                activeTaskId === task.id
+                                              }
+                                            >
+                                              <motion.div
+                                                layoutId={`kanban-${task.id}`}
+                                                layout
+                                                initial={
+                                                  task.id === "6" ||
+                                                  task.id.startsWith("user-")
+                                                    ? {
+                                                        opacity: 0,
+                                                        scale: 0.95,
+                                                      }
+                                                    : false
+                                                }
+                                                animate={{
+                                                  opacity: 1,
+                                                  scale: 1,
+                                                  backgroundColor: isActive
+                                                    ? cardShimmer
+                                                    : "rgba(33,31,21,1)",
+                                                }}
+                                                transition={{
+                                                  layout: {
+                                                    duration: 0.45,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                  opacity: {
+                                                    duration: 0.2,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                  scale: {
+                                                    duration: 0.2,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                  backgroundColor: {
+                                                    duration: 0.24,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  },
+                                                }}
+                                                className="rounded-md border border-[#302d22] px-2 py-1.5 md:px-2.5 md:py-2 lg:px-[clamp(0.35rem,0.25rem+0.2vh,0.45rem)] lg:py-[clamp(0.25rem,0.2rem+0.2vh,0.4rem)]"
+                                              >
+                                                <p className="truncate text-[0.6875rem] text-[#d8d7d1] md:text-[0.75rem] lg:text-[0.6875rem]">
+                                                  {task.title}
+                                                </p>
+                                                <div className="mt-1 flex items-center">
+                                                  <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-white/[0.07] text-[0.5rem] leading-none text-[#8c8a80] lg:h-[14px] lg:w-[14px]">
+                                                    {task.assignee.charAt(0)}
+                                                  </span>
+                                                </div>
+                                              </motion.div>
+                                            </DraggableTaskCard>
+                                          );
+                                        })}
+                                      </div>
+                                    </DroppableColumn>
                                   );
                                 })}
                               </div>
-                            </div>
-                          );
-                        })}
+                            </LayoutGroup>
+                            <DragOverlay>
+                              {draggedTask && (
+                                <div
+                                  className="rounded-md border border-amber-500/30 bg-[#211f15] px-2 py-1.5 shadow-lg shadow-black/40 md:px-2.5 md:py-2 lg:px-[clamp(0.35rem,0.25rem+0.2vh,0.45rem)] lg:py-[clamp(0.25rem,0.2rem+0.2vh,0.4rem)]"
+                                  style={{
+                                    cursor: "grabbing",
+                                    transform: "scale(1.03) rotate(1.5deg)",
+                                  }}
+                                >
+                                  <p className="truncate text-[0.6875rem] text-[#d8d7d1] md:text-[0.75rem] lg:text-[0.6875rem]">
+                                    {draggedTask.title}
+                                  </p>
+                                  <div className="mt-1 flex items-center">
+                                    <span className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-white/[0.07] text-[0.5rem] leading-none text-[#8c8a80] lg:h-[14px] lg:w-[14px]">
+                                      {draggedTask.assignee.charAt(0)}
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+                            </DragOverlay>
+                          </DndContext>
+                        </div>
                       </div>
-                    </LayoutGroup>
+
+                      {/* Bottom Panel - PostgreSQL */}
+                      <div className="flex min-h-0 flex-col overflow-hidden border-t border-[#302d22]">
+                        {/* PostgreSQL title bar */}
+                        <div
+                          className={`flex items-center gap-2.5 border-b border-[#302d22] px-3 py-2 transition-colors duration-200 lg:gap-2 lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.35rem,0.2rem+0.35vh,0.5rem)] ${activeChromePane === "db" ? "bg-[#221f15]" : "bg-[#1a1910]"}`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="h-[10px] w-[10px] rounded-full bg-[#ec6a5e]" />
+                            <span className="h-[10px] w-[10px] rounded-full bg-[#f4bf4f]" />
+                            <span className="h-[10px] w-[10px] rounded-full bg-[#61c554]" />
+                          </div>
+                          <div className="flex min-w-0 flex-1 items-center rounded-md border border-[#302d22] bg-[#13130a] px-3 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
+                            <span className="truncate font-mono text-[0.6875rem] text-[#6f6d64] md:text-[0.75rem]">
+                              postgresql://db:5432/projects
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Database Panel */}
+                        <div className="flex flex-1 min-h-0 flex-col px-3 py-3 md:px-4 md:py-3 lg:px-[clamp(0.6rem,0.4rem+0.4vh,0.75rem)] lg:py-[clamp(0.45rem,0.3rem+0.45vh,0.7rem)] overflow-hidden">
+                          <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
+                            <table className="w-full text-left text-[0.75rem] md:text-[0.8125rem]">
+                              <thead>
+                                <tr className="border-b border-transparent">
+                                  <th className="pb-2 pr-4 font-medium uppercase tracking-[0.08em] text-[#6a685f]">
+                                    id
+                                  </th>
+                                  <th className="pb-2 pr-4 font-medium uppercase tracking-[0.08em] text-[#6a685f]">
+                                    title
+                                  </th>
+                                  <th className="pb-2 pr-4 font-medium uppercase tracking-[0.08em] text-[#6a685f]">
+                                    status
+                                  </th>
+                                  <th className="pb-2 font-medium uppercase tracking-[0.08em] text-[#6a685f]">
+                                    assignee
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="font-mono text-[0.75rem] md:text-[0.8125rem] lg:text-[0.75rem]">
+                                <AnimatePresence mode="sync">
+                                  {displayTasks.map((task) => {
+                                    const isAutoActive =
+                                      task.id === activeRowId &&
+                                      phase === "active";
+                                    const isJustInserted =
+                                      task.id === justInsertedId;
+                                    const isActive =
+                                      isAutoActive || isJustInserted;
+                                    const status = getDisplayStatus(task);
+                                    const rowShimmer = isJustInserted
+                                      ? DEMO_ACCENTS.greenSoft
+                                      : shimmerColor;
+
+                                    return (
+                                      <motion.tr
+                                        key={task.id}
+                                        className="border-b border-transparent last:border-0"
+                                        initial={
+                                          task.id === "6" ||
+                                          task.id.startsWith("user-")
+                                            ? { opacity: 0, y: 4 }
+                                            : false
+                                        }
+                                        animate={{
+                                          opacity: 1,
+                                          y: 0,
+                                          backgroundColor: isActive
+                                            ? rowShimmer
+                                            : noColor,
+                                        }}
+                                        exit={{ opacity: 0, y: -4 }}
+                                        transition={{
+                                          opacity: {
+                                            duration: 0.18,
+                                            ease: [0.22, 1, 0.36, 1],
+                                          },
+                                          y: {
+                                            duration: 0.18,
+                                            ease: [0.22, 1, 0.36, 1],
+                                          },
+                                          backgroundColor: {
+                                            duration: 0.24,
+                                            ease: [0.22, 1, 0.36, 1],
+                                          },
+                                        }}
+                                        layout="position"
+                                      >
+                                        <td className="py-1.5 pr-4 text-[#535149] md:py-2">
+                                          {task.id.startsWith("user-")
+                                            ? task.id.replace("user-", "")
+                                            : task.id}
+                                        </td>
+                                        <td
+                                          className={`py-1.5 pr-4 md:py-2 ${isActive ? "text-[#f2f1eb]" : "text-[#d8d7d1]"}`}
+                                        >
+                                          {task.title}
+                                        </td>
+                                        <td className="py-1.5 pr-4 md:py-2">
+                                          <span
+                                            className={
+                                              isActive
+                                                ? "text-[#f2f1eb]"
+                                                : "text-[#8c8a80]"
+                                            }
+                                          >
+                                            {STATUS_LABELS[status]}
+                                          </span>
+                                        </td>
+                                        <td className="py-1.5 text-[#8c8a80] md:py-2">
+                                          {task.assignee}
+                                        </td>
+                                      </motion.tr>
+                                    );
+                                  })}
+                                </AnimatePresence>
+                              </tbody>
+                            </table>
+                          </div>
+                          <div className="shrink-0 border-t border-[#302d22] bg-[#13130a] pt-2 mt-auto">
+                            <div className="flex items-center gap-2 md:gap-2.5 lg:gap-1.5">
+                              {/* <span className="w-8 shrink-0 font-mono text-[0.75rem] text-[#535149] opacity-50 md:text-[0.8125rem] lg:text-[0.75rem]">
+                                {nextId}
+                              </span> */}
+                              <input
+                                type="text"
+                                value={inputTitle}
+                                onChange={(e) => {
+                                  setInputTitle(e.target.value);
+                                  handleUserInteraction();
+                                }}
+                                onFocus={() => {
+                                  typewriterActiveRef.current = false;
+                                  setTypewriterText("");
+                                  handleUserInteraction();
+                                }}
+                                onKeyDown={handleInputKeyDown}
+                                placeholder={typewriterText || "New task…"}
+                                className="min-w-0 flex-1 bg-transparent font-mono text-[0.75rem] text-[#d8d7d1] caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
+                              />
+                              <select
+                                value={inputStatus}
+                                onChange={(e) => {
+                                  setInputStatus(e.target.value as TaskStatus);
+                                  handleUserInteraction();
+                                }}
+                                onFocus={handleUserInteraction}
+                                className="cursor-pointer bg-transparent font-mono text-[0.75rem] text-[#8c8a80] outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
+                              >
+                                <option value="todo" className="bg-[#13130a]">
+                                  todo
+                                </option>
+                                <option
+                                  value="in_progress"
+                                  className="bg-[#13130a]"
+                                >
+                                  in_progress
+                                </option>
+                                <option value="done" className="bg-[#13130a]">
+                                  done
+                                </option>
+                              </select>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={inputAssignee}
+                                  onChange={(e) => {
+                                    setInputAssignee(
+                                      e.target.value.slice(0, 2),
+                                    );
+                                    handleUserInteraction();
+                                  }}
+                                  onFocus={handleUserInteraction}
+                                  onKeyDown={handleInputKeyDown}
+                                  placeholder="??"
+                                  maxLength={2}
+                                  className="w-8 bg-transparent font-mono text-[0.75rem] uppercase text-[#8c8a80] caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleTaskSubmit}
+                                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded transition-colors ${inputTitle.trim() ? "text-green-500" : "text-[#535149]"}`}
+                                  aria-label="Add task"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </FadeInUp>
           </div>
-        </FadeInUp>
+        </div>
       </div>
+      {/* Animated cursor hint */}
+      {hintsVisible && cursorPhase === "playing" && (
+        <motion.div
+          style={{
+            position: "fixed",
+            left: cursorCoordsRef.current.startX,
+            top: cursorCoordsRef.current.startY,
+            zIndex: 9999,
+            pointerEvents: "none",
+          }}
+          initial={{ opacity: 0, scale: 1 }}
+          animate={{
+            opacity: [0, 1, 1, 1, 1, 0],
+            scale: [1, 0.85, 0.85, 1, 1, 1],
+            x: [
+              0,
+              0,
+              0,
+              cursorCoordsRef.current.endX -
+                cursorCoordsRef.current.startX,
+              cursorCoordsRef.current.endX -
+                cursorCoordsRef.current.startX,
+              cursorCoordsRef.current.endX -
+                cursorCoordsRef.current.startX,
+            ],
+            y: [
+              0,
+              0,
+              0,
+              cursorCoordsRef.current.endY -
+                cursorCoordsRef.current.startY,
+              cursorCoordsRef.current.endY -
+                cursorCoordsRef.current.startY,
+              cursorCoordsRef.current.endY -
+                cursorCoordsRef.current.startY,
+            ],
+          }}
+          transition={{
+            duration: 2.4,
+            times: [0, 0.13, 0.21, 0.58, 0.71, 1.0],
+            ease: "easeInOut",
+          }}
+          onAnimationComplete={() => {
+            setCursorPhase("done");
+          }}
+        >
+          <svg
+            width="20"
+            height="24"
+            viewBox="0 0 20 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M4 1L4 14.5L7.5 11.5L10.5 18L13 17L10 10.5L14.5 10.5L4 1Z"
+              fill="#FAFAFA"
+              stroke="#13130a"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </motion.div>
+      )}
     </section>
   );
 }
