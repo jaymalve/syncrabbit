@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import Image from "next/image";
-import { Check, Copy, Terminal, Plus } from "lucide-react";
+import { Check, Copy, Terminal, Plus, BookOpen } from "lucide-react";
 import FadeInUp from "./FadeInUp";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -620,6 +620,29 @@ export default function Hero() {
                 </Tabs>
               </div>
             </FadeInUp>
+
+            <FadeInUp delay={0.3}>
+              <div className="mt-4 flex items-center gap-3 lg:mt-3">
+                <a
+                  href="/docs"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#1a1a1a] bg-[#1a1a1a] px-4 py-2 text-sm font-medium text-[#FAFAFA] transition-colors hover:bg-[#2a2a2a] lg:px-3 lg:py-1.5 lg:text-[0.78rem]"
+                >
+                  <BookOpen className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
+                  Read Docs
+                </a>
+                <a
+                  href="https://github.com/jaymalve/syncrabbit"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#c5c0b4] bg-white/60 px-4 py-2 text-sm font-medium text-[#1a1a1a] transition-colors hover:bg-white/80 lg:px-3 lg:py-1.5 lg:text-[0.78rem]"
+                >
+                  <svg className="h-4 w-4 lg:h-3.5 lg:w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                  </svg>
+                  GitHub
+                </a>
+              </div>
+            </FadeInUp>
           </div>
 
           {/* Right column: interactive demo */}
@@ -983,7 +1006,7 @@ export default function Hero() {
                                 }}
                                 onKeyDown={handleInputKeyDown}
                                 placeholder={typewriterText || "New task…"}
-                                className="min-w-0 flex-1 bg-transparent font-mono text-[0.75rem] text-[#d8d7d1] caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
+                                className="min-w-0 flex-1 bg-transparent font-mono text-[0.75rem] text-white placeholder:text-white caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
                               />
                               <select
                                 value={inputStatus}
@@ -992,7 +1015,7 @@ export default function Hero() {
                                   handleUserInteraction();
                                 }}
                                 onFocus={handleUserInteraction}
-                                className="cursor-pointer bg-transparent font-mono text-[0.75rem] text-[#8c8a80] outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
+                                className="cursor-pointer bg-transparent font-mono text-[0.75rem] text-white outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
                               >
                                 <option value="todo" className="bg-[#13130a]">
                                   todo
@@ -1021,7 +1044,7 @@ export default function Hero() {
                                   onKeyDown={handleInputKeyDown}
                                   placeholder="??"
                                   maxLength={2}
-                                  className="w-8 bg-transparent font-mono text-[0.75rem] uppercase text-[#8c8a80] caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
+                                  className="w-8 bg-transparent font-mono text-[0.75rem] uppercase text-white placeholder:text-white caret-green-500 outline-none md:text-[0.8125rem] lg:text-[0.75rem]"
                                 />
                                 <button
                                   type="button"
