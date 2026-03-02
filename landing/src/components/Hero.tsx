@@ -966,9 +966,9 @@ export default function Hero() {
                           </div>
                           <div className="shrink-0 border-t border-[#302d22] bg-[#13130a] pt-2 mt-auto">
                             <div className="flex items-center gap-2 md:gap-2.5 lg:gap-1.5">
-                              <span className="w-8 shrink-0 font-mono text-[0.75rem] text-[#535149] opacity-50 md:text-[0.8125rem] lg:text-[0.75rem]">
+                              {/* <span className="w-8 shrink-0 font-mono text-[0.75rem] text-[#535149] opacity-50 md:text-[0.8125rem] lg:text-[0.75rem]">
                                 {nextId}
-                              </span>
+                              </span> */}
                               <input
                                 type="text"
                                 value={inputTitle}
