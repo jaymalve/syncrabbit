@@ -1,7 +1,6 @@
 mod admin;
 mod config;
 mod crypto;
-mod pipeline_manager;
 mod ws;
 
 use std::sync::Arc;
@@ -11,7 +10,8 @@ use tokio::signal;
 
 use crate::config::Config;
 use crate::crypto::Decryptor;
-use crate::pipeline_manager::PipelineManager;
+use syncrabbit_engine::pipeline::PipelineManager;
+use syncrabbit_postgres::adapter::PostgresAdapterFactory;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -25,7 +25,7 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::parse();
     let decryptor = Decryptor::from_base64(&config.encryption_key)?;
-    let pipeline_manager = Arc::new(PipelineManager::new());
+    let pipeline_manager = Arc::new(PipelineManager::new(Arc::new(PostgresAdapterFactory)));
 
     // Admin API state
     let admin_state = Arc::new(admin::AdminState {

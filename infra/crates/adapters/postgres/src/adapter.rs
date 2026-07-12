@@ -6,7 +6,7 @@ use tokio::sync::{mpsc, Notify};
 use tokio::time::{self, Duration};
 use tokio_postgres::NoTls;
 
-use syncrabbit_core::adapter::{CdcAdapter, PreflightResult};
+use syncrabbit_core::adapter::{AdapterFactory, CdcAdapter, DatabaseConfig, PreflightResult};
 use syncrabbit_core::error::{SyncRabbitError, Result};
 use syncrabbit_core::event::{CdcEvent, CdcOp, TableRef};
 
@@ -18,20 +18,6 @@ pub struct PostgresConfig {
     pub connection_string: String,
     pub slot_name: String,
     pub publication_name: String,
-}
-
-/// Handle for signaling a running PostgresAdapter to stop.
-/// Can be extracted before moving the adapter into a spawned task.
-pub struct StopHandle {
-    running: Arc<AtomicBool>,
-    stop_signal: Arc<Notify>,
-}
-
-impl StopHandle {
-    pub fn stop(&self) {
-        self.running.store(false, Ordering::SeqCst);
-        self.stop_signal.notify_one();
-    }
 }
 
 pub struct PostgresAdapter {
@@ -53,14 +39,6 @@ impl PostgresAdapter {
 
     pub fn config(&self) -> &PostgresConfig {
         &self.config
-    }
-
-    /// Extract a stop handle. Call this before moving the adapter into a task.
-    pub fn stop_handle(&self) -> StopHandle {
-        StopHandle {
-            running: self.running.clone(),
-            stop_signal: self.stop_signal.clone(),
-        }
     }
 }
 
@@ -187,6 +165,27 @@ impl CdcAdapter for PostgresAdapter {
         self.running.store(false, Ordering::SeqCst);
         self.stop_signal.notify_one();
         Ok(())
+    }
+
+    async fn teardown(&self) -> Result<()> {
+        crate::replication::drop_replication_slot_by_url(
+            &self.config.connection_string,
+            &self.config.slot_name,
+        )
+        .await
+    }
+}
+
+/// Builds `PostgresAdapter`s for the engine's pipeline manager.
+pub struct PostgresAdapterFactory;
+
+impl AdapterFactory for PostgresAdapterFactory {
+    fn create(&self, config: &DatabaseConfig) -> Result<Arc<dyn CdcAdapter>> {
+        Ok(Arc::new(PostgresAdapter::new(PostgresConfig {
+            connection_string: config.database_url.clone(),
+            slot_name: config.slot_name.clone(),
+            publication_name: config.publication_name.clone(),
+        })))
     }
 }
 

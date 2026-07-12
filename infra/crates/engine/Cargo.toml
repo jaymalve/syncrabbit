@@ -16,3 +16,4 @@ chrono = { workspace = true }
 axum = { version = "0.8", features = ["ws"] }
 futures-util = "0.3"
 async-trait = { workspace = true }
+tokio-util = "0.7"
