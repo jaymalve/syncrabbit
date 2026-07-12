@@ -7,7 +7,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 
 use crate::crypto::Decryptor;
-use crate::pipeline_manager::{PipelineManager, ProjectConfig};
+use crate::pipeline_manager::{DatabaseConfig, PipelineManager};
 
 pub struct AdminState {
     pub pipeline_manager: Arc<PipelineManager>,
@@ -58,14 +58,14 @@ async fn allow_cert(
         return StatusCode::BAD_REQUEST;
     };
 
-    if is_allowed_project_domain(&domain, &state.base_domain) {
+    if is_allowed_database_domain(&domain, &state.base_domain) {
         StatusCode::OK
     } else {
         StatusCode::FORBIDDEN
     }
 }
 
-fn is_allowed_project_domain(domain: &str, base_domain: &str) -> bool {
+fn is_allowed_database_domain(domain: &str, base_domain: &str) -> bool {
     let domain = domain.trim().to_ascii_lowercase();
     let host = domain.split(':').next().unwrap_or(&domain);
     let suffix = format!(".{}", base_domain.trim().to_ascii_lowercase());
@@ -84,7 +84,7 @@ fn is_allowed_project_domain(domain: &str, base_domain: &str) -> bool {
 async fn start_pipeline(
     headers: HeaderMap,
     State(state): State<Arc<AdminState>>,
-    Path(project_id): Path<String>,
+    Path(database_id): Path<String>,
     Json(body): Json<StartPipelineRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_admin_auth(&headers, &state.admin_secret)
@@ -100,11 +100,11 @@ async fn start_pipeline(
             )
         })?;
 
-    // Register the project config. The pipeline will start on-demand
+    // Register the database config. The pipeline will start on-demand
     // when the first WebSocket subscriber connects.
-    state.pipeline_manager.register_project(
-        project_id,
-        ProjectConfig {
+    state.pipeline_manager.register_database(
+        database_id,
+        DatabaseConfig {
             database_url,
             slot_name: body.slot_name,
             publication_name: body.publication_name,
@@ -117,28 +117,28 @@ async fn start_pipeline(
 async fn stop_pipeline(
     headers: HeaderMap,
     State(state): State<Arc<AdminState>>,
-    Path(project_id): Path<String>,
+    Path(database_id): Path<String>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_admin_auth(&headers, &state.admin_secret)
         .map_err(|s| (s, "unauthorized".to_string()))?;
 
-    state.pipeline_manager.unregister_project(&project_id).await;
+    state.pipeline_manager.unregister_database(&database_id).await;
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
 async fn pipeline_status(
     headers: HeaderMap,
     State(state): State<Arc<AdminState>>,
-    Path(project_id): Path<String>,
+    Path(database_id): Path<String>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_admin_auth(&headers, &state.admin_secret)
         .map_err(|s| (s, "unauthorized".to_string()))?;
 
-    let registered = state.pipeline_manager.is_registered(&project_id);
-    let active = state.pipeline_manager.is_running(&project_id);
+    let registered = state.pipeline_manager.is_registered(&database_id);
+    let active = state.pipeline_manager.is_running(&database_id);
     let subscription_count = state
         .pipeline_manager
-        .get_pipeline(&project_id)
+        .get_pipeline(&database_id)
         .map(|p| p.subscription_count())
         .unwrap_or(0);
 
@@ -152,12 +152,12 @@ async fn pipeline_status(
 async fn pipeline_usage(
     headers: HeaderMap,
     State(state): State<Arc<AdminState>>,
-    Path(project_id): Path<String>,
+    Path(database_id): Path<String>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_admin_auth(&headers, &state.admin_secret)
         .map_err(|s| (s, "unauthorized".to_string()))?;
 
-    let Some(pipeline) = state.pipeline_manager.get_pipeline(&project_id) else {
+    let Some(pipeline) = state.pipeline_manager.get_pipeline(&database_id) else {
         return Ok(Json(serde_json::json!({
             "active": false,
             "window_label": "month_to_date",
@@ -190,11 +190,11 @@ async fn health(
 
 #[cfg(test)]
 mod tests {
-    use super::is_allowed_project_domain;
+    use super::is_allowed_database_domain;
 
     #[test]
-    fn allow_valid_project_domain() {
-        assert!(is_allowed_project_domain(
+    fn allow_valid_database_domain() {
+        assert!(is_allowed_database_domain(
             "d6a24296ab.syncrabbit.live",
             "syncrabbit.live"
         ));
@@ -202,10 +202,10 @@ mod tests {
 
     #[test]
     fn reject_reserved_or_invalid_domains() {
-        // assert!(!is_allowed_project_domain("api.syncrabbit.live", "syncrabbit.live"));
-        assert!(!is_allowed_project_domain("www.syncrabbit.live", "syncrabbit.live"));
-        assert!(!is_allowed_project_domain("syncrabbit.live", "syncrabbit.live"));
-        assert!(!is_allowed_project_domain("a.b.syncrabbit.live", "syncrabbit.live"));
-        assert!(!is_allowed_project_domain("evil.com", "syncrabbit.live"));
+        // assert!(!is_allowed_database_domain("api.syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_database_domain("www.syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_database_domain("syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_database_domain("a.b.syncrabbit.live", "syncrabbit.live"));
+        assert!(!is_allowed_database_domain("evil.com", "syncrabbit.live"));
     }
 }

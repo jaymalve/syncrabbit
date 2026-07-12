@@ -11,7 +11,7 @@ pub struct Config {
     #[arg(long, default_value = "127.0.0.1:3003", env = "ADMIN_LISTEN")]
     pub admin_listen: String,
 
-    /// Base domain for extracting project IDs from Host header
+    /// Base domain for extracting database IDs from Host header
     #[arg(long, default_value = "syncrabbit.live", env = "BASE_DOMAIN")]
     pub base_domain: String,
 
