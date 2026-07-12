@@ -10,7 +10,7 @@ use tower_http::cors::CorsLayer;
 
 use syncrabbit_engine::ws_handler;
 
-use crate::pipeline_manager::PipelineManager;
+use syncrabbit_engine::pipeline::PipelineManager;
 
 pub struct WsState {
     pub pipeline_manager: Arc<PipelineManager>,

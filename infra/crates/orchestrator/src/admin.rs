@@ -7,7 +7,8 @@ use axum::{Json, Router};
 use serde::Deserialize;
 
 use crate::crypto::Decryptor;
-use crate::pipeline_manager::{DatabaseConfig, PipelineManager};
+use syncrabbit_core::adapter::DatabaseConfig;
+use syncrabbit_engine::pipeline::PipelineManager;
 
 pub struct AdminState {
     pub pipeline_manager: Arc<PipelineManager>,

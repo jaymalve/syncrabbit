@@ -6,24 +6,18 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-use syncrabbit_core::adapter::CdcAdapter;
-use syncrabbit_engine::manager::{SubscriptionManager, UsageSnapshot};
-use syncrabbit_engine::ws_handler::{PipelineLifecycleHook, WsAppState};
-use syncrabbit_postgres::adapter::{PostgresAdapter, PostgresConfig, StopHandle};
+use syncrabbit_core::adapter::{AdapterFactory, CdcAdapter, DatabaseConfig};
+use syncrabbit_core::error::{Result, SyncRabbitError};
+
+use crate::manager::{SubscriptionManager, UsageSnapshot};
+use crate::ws_handler::{PipelineLifecycleHook, WsAppState};
 
 /// Grace period before actually stopping a pipeline after the last subscriber disconnects.
 const STOP_GRACE_PERIOD: Duration = Duration::from_secs(30);
 
-#[derive(Clone)]
-pub struct DatabaseConfig {
-    pub database_url: String,
-    pub slot_name: String,
-    pub publication_name: String,
-}
-
 pub struct DatabasePipeline {
     pub state: Arc<WsAppState>,
-    stop_handle: StopHandle,
+    adapter: Arc<dyn CdcAdapter>,
     cdc_handle: JoinHandle<()>,
     dispatch_handle: JoinHandle<()>,
 }
@@ -38,7 +32,13 @@ impl DatabasePipeline {
     }
 }
 
+/// Runs one CDC pipeline per registered database, starting them on demand and
+/// stopping them after a grace period with no subscribers.
+///
+/// Source-agnostic: pipelines are built through an `AdapterFactory`, so the
+/// engine never names a concrete database.
 pub struct PipelineManager {
+    adapter_factory: Arc<dyn AdapterFactory>,
     /// Registered database configs (DB URL, slot, publication).
     configs: DashMap<String, DatabaseConfig>,
     /// Running CDC pipelines.
@@ -52,8 +52,9 @@ pub struct PipelineManager {
 }
 
 impl PipelineManager {
-    pub fn new() -> Self {
+    pub fn new(adapter_factory: Arc<dyn AdapterFactory>) -> Self {
         Self {
+            adapter_factory,
             configs: DashMap::new(),
             pipelines: DashMap::new(),
             standby_states: DashMap::new(),
@@ -84,10 +85,7 @@ impl PipelineManager {
     /// Get or create a WsAppState for a registered database.
     /// If the pipeline is running, returns its state. Otherwise creates a standby state
     /// with a lifecycle hook that will trigger pipeline start on first subscribe.
-    pub fn get_or_create_ws_state(
-        self: &Arc<Self>,
-        database_id: &str,
-    ) -> Arc<WsAppState> {
+    pub fn get_or_create_ws_state(self: &Arc<Self>, database_id: &str) -> Arc<WsAppState> {
         // If pipeline is already running, return its state
         if let Some(pipeline) = self.pipelines.get(database_id) {
             return pipeline.state.clone();
@@ -112,7 +110,7 @@ impl PipelineManager {
 
     /// Start the CDC pipeline for a database. Reads config from the registry.
     /// Reuses the standby WsAppState if one exists so existing WS connections keep working.
-    pub async fn start_pipeline(&self, database_id: &str) -> anyhow::Result<()> {
+    pub async fn start_pipeline(&self, database_id: &str) -> Result<()> {
         // Acquire per-database lock to prevent concurrent starts
         let lock = self
             .start_locks
@@ -129,7 +127,9 @@ impl PipelineManager {
         let config = self
             .configs
             .get(database_id)
-            .ok_or_else(|| anyhow::anyhow!("database not registered: {}", database_id))?
+            .ok_or_else(|| {
+                SyncRabbitError::Internal(format!("database not registered: {}", database_id))
+            })?
             .clone();
 
         // Log a masked version of the URL for debugging
@@ -157,21 +157,14 @@ impl PipelineManager {
             });
 
         let manager = ws_state.subscription_manager.clone();
-
-        // Create adapter
-        let pg_config = PostgresConfig {
-            connection_string: config.database_url,
-            slot_name: config.slot_name,
-            publication_name: config.publication_name,
-        };
-        let adapter = PostgresAdapter::new(pg_config);
-        let stop_handle = adapter.stop_handle();
+        let adapter = self.adapter_factory.create(&config)?;
 
         // Start CDC streaming
         let (cdc_tx, mut cdc_rx) = mpsc::channel(8192);
+        let streaming_adapter = adapter.clone();
         let did = database_id.to_string();
         let cdc_handle = tokio::spawn(async move {
-            if let Err(e) = adapter.start_streaming(cdc_tx).await {
+            if let Err(e) = streaming_adapter.start_streaming(cdc_tx).await {
                 tracing::error!(database_id = %did, "CDC adapter error: {}", e);
             }
         });
@@ -194,7 +187,7 @@ impl PipelineManager {
 
         let pipeline = Arc::new(DatabasePipeline {
             state: ws_state,
-            stop_handle,
+            adapter,
             cdc_handle,
             dispatch_handle,
         });
@@ -205,44 +198,40 @@ impl PipelineManager {
         Ok(())
     }
 
-    /// Stop a running pipeline and drop its replication slot.
+    /// Stop a running pipeline and release its source-side resources
+    /// (for Postgres, the replication slot).
     pub async fn stop_pipeline(&self, database_id: &str) -> bool {
-        if let Some((_, pipeline)) = self.pipelines.remove(database_id) {
-            pipeline.stop_handle.stop();
-            // Try to unwrap the Arc so we can await the handles
-            match Arc::try_unwrap(pipeline) {
-                Ok(p) => {
-                    let _ = tokio::time::timeout(Duration::from_secs(5), p.cdc_handle).await;
-                    p.dispatch_handle.abort();
-                }
-                Err(arc) => {
-                    // Other references still exist (e.g. active WS sessions),
-                    // just abort the tasks
-                    arc.cdc_handle.abort();
-                    arc.dispatch_handle.abort();
-                }
-            }
+        let Some((_, pipeline)) = self.pipelines.remove(database_id) else {
+            return false;
+        };
 
-            // Drop the replication slot to prevent WAL accumulation
-            if let Some(config) = self.configs.get(database_id) {
-                if let Err(e) = syncrabbit_postgres::replication::drop_replication_slot_by_url(
-                    &config.database_url,
-                    &config.slot_name,
-                )
-                .await
-                {
-                    tracing::error!(
-                        database_id = %database_id,
-                        "failed to drop replication slot: {}", e
-                    );
-                }
-            }
+        let _ = pipeline.adapter.stop().await;
 
-            tracing::info!(database_id = %database_id, "pipeline stopped");
-            true
-        } else {
-            false
+        // Release the replication slot before dropping the adapter — an
+        // unconsumed slot pins WAL on the source until its disk fills.
+        if let Err(e) = pipeline.adapter.teardown().await {
+            tracing::error!(
+                database_id = %database_id,
+                "adapter teardown failed: {}", e
+            );
         }
+
+        // Try to unwrap the Arc so we can await the handles
+        match Arc::try_unwrap(pipeline) {
+            Ok(p) => {
+                let _ = tokio::time::timeout(Duration::from_secs(5), p.cdc_handle).await;
+                p.dispatch_handle.abort();
+            }
+            Err(arc) => {
+                // Other references still exist (e.g. active WS sessions),
+                // just abort the tasks
+                arc.cdc_handle.abort();
+                arc.dispatch_handle.abort();
+            }
+        }
+
+        tracing::info!(database_id = %database_id, "pipeline stopped");
+        true
     }
 
     /// Cancel any pending grace-period stop for this database.
@@ -328,8 +317,7 @@ struct DatabaseLifecycleHook {
 impl PipelineLifecycleHook for DatabaseLifecycleHook {
     async fn on_first_subscriber(&self) {
         // Cancel any pending grace-period stop
-        self.pipeline_manager
-            .cancel_pending_stop(&self.database_id);
+        self.pipeline_manager.cancel_pending_stop(&self.database_id);
 
         // Start pipeline if not already running
         if !self.pipeline_manager.is_running(&self.database_id) {
@@ -356,7 +344,138 @@ impl PipelineLifecycleHook for DatabaseLifecycleHook {
             "last subscriber disconnected, scheduling stop in {}s",
             STOP_GRACE_PERIOD.as_secs()
         );
-        self.pipeline_manager
-            .schedule_stop(&self.database_id);
+        self.pipeline_manager.schedule_stop(&self.database_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use syncrabbit_core::adapter::PreflightResult;
+    use syncrabbit_core::event::CdcEvent;
+
+    use super::*;
+
+    #[derive(Default)]
+    struct MockAdapter {
+        stopped: AtomicBool,
+        torn_down: AtomicBool,
+    }
+
+    #[async_trait::async_trait]
+    impl CdcAdapter for MockAdapter {
+        fn name(&self) -> &str {
+            "mock"
+        }
+
+        async fn preflight_check(&self) -> Result<Vec<PreflightResult>> {
+            Ok(vec![])
+        }
+
+        async fn start_streaming(&self, _tx: mpsc::Sender<CdcEvent>) -> Result<()> {
+            Ok(())
+        }
+
+        async fn acknowledge(&self, _lsn: u64) -> Result<()> {
+            Ok(())
+        }
+
+        async fn stop(&self) -> Result<()> {
+            self.stopped.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+
+        async fn teardown(&self) -> Result<()> {
+            self.torn_down.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    /// Hands out the same adapter every time so tests can inspect it afterwards.
+    struct MockFactory(Arc<MockAdapter>);
+
+    impl AdapterFactory for MockFactory {
+        fn create(&self, _config: &DatabaseConfig) -> Result<Arc<dyn CdcAdapter>> {
+            Ok(self.0.clone())
+        }
+    }
+
+    fn config() -> DatabaseConfig {
+        DatabaseConfig {
+            database_url: "postgres://localhost/test".to_string(),
+            slot_name: "test_slot".to_string(),
+            publication_name: "test_pub".to_string(),
+        }
+    }
+
+    fn manager() -> (Arc<PipelineManager>, Arc<MockAdapter>) {
+        let adapter = Arc::new(MockAdapter::default());
+        let pm = Arc::new(PipelineManager::new(Arc::new(MockFactory(adapter.clone()))));
+        (pm, adapter)
+    }
+
+    #[tokio::test]
+    async fn registers_many_databases_independently() {
+        let (pm, _) = manager();
+        pm.register_database("tenant_a".into(), config());
+        pm.register_database("tenant_b".into(), config());
+
+        assert!(pm.is_registered("tenant_a"));
+        assert!(pm.is_registered("tenant_b"));
+        assert!(!pm.is_registered("tenant_c"));
+        assert_eq!(pm.registered_count(), 2);
+    }
+
+    #[tokio::test]
+    async fn start_pipeline_requires_registration() {
+        let (pm, _) = manager();
+        assert!(pm.start_pipeline("unknown").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn stop_pipeline_tears_down_the_source_slot() {
+        let (pm, adapter) = manager();
+        pm.register_database("tenant_a".into(), config());
+        pm.start_pipeline("tenant_a").await.unwrap();
+        assert!(pm.is_running("tenant_a"));
+
+        assert!(pm.stop_pipeline("tenant_a").await);
+
+        assert!(!pm.is_running("tenant_a"));
+        assert!(adapter.stopped.load(Ordering::SeqCst));
+        // Leaving the slot behind would pin WAL on the source database (#18).
+        assert!(adapter.torn_down.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn unregister_drops_the_slot_and_the_config() {
+        let (pm, adapter) = manager();
+        pm.register_database("tenant_a".into(), config());
+        pm.start_pipeline("tenant_a").await.unwrap();
+
+        pm.unregister_database("tenant_a").await;
+
+        assert!(!pm.is_registered("tenant_a"));
+        assert!(!pm.is_running("tenant_a"));
+        assert!(adapter.torn_down.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn each_database_gets_its_own_subscription_state() {
+        let (pm, _) = manager();
+        pm.register_database("tenant_a".into(), config());
+        pm.register_database("tenant_b".into(), config());
+
+        let a = pm.get_or_create_ws_state("tenant_a");
+        let b = pm.get_or_create_ws_state("tenant_b");
+
+        // Separate SubscriptionManagers means a change in one database can never
+        // fan out to a subscriber of another — isolation is structural, not filtered.
+        assert!(!Arc::ptr_eq(&a.subscription_manager, &b.subscription_manager));
+        assert!(Arc::ptr_eq(
+            &a.subscription_manager,
+            &pm.get_or_create_ws_state("tenant_a").subscription_manager
+        ));
     }
 }
