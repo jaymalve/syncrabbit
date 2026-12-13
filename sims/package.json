@@ -1,0 +1,1 @@
+{"name":"syncrabbit-sims","private":true,"type":"module","dependencies":{"esbuild":"^0.25.0","pg":"^8.16.3","react":"19.2.0","react-dom":"19.2.0"}}
