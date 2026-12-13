@@ -86,4 +86,6 @@ export interface SubscriptionCallbacks {
   onDelete: (oldKey: Record<string, unknown>) => void;
   onTruncate: () => void;
   onError: (error: Error) => void;
+  /** Called once the engine confirms the subscription (and again after each reconnect). */
+  onSubscribed?: () => void;
 }

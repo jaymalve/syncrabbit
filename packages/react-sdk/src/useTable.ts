@@ -4,6 +4,8 @@ import type { SubscriptionCallbacks } from "./types";
 
 export interface UseTableOptions<T> {
   initialFetch: () => Promise<T[]>;
+  /** Primary key column used to match changes to rows. Defaults to "id". */
+  key?: string;
 }
 
 export interface UseTableResult<T> {
@@ -12,10 +14,16 @@ export interface UseTableResult<T> {
   error: Error | null;
 }
 
+type Change =
+  | { op: "insert"; row: Record<string, unknown> }
+  | { op: "update"; oldKey: Record<string, unknown> | null; row: Record<string, unknown> }
+  | { op: "delete"; oldKey: Record<string, unknown> }
+  | { op: "truncate" };
+
 /**
  * Subscribe to a table and receive live updates.
- * Initial data is fetched via your own callback (e.g. from your API).
- * CDC changes are applied automatically.
+ * Initial data is fetched via your own callback (e.g. from your API) once the
+ * subscription is confirmed; changes that arrive while it loads are applied on top.
  *
  * @example
  * ```tsx
@@ -32,46 +40,49 @@ export function useTable<T = Record<string, unknown>>(
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-
-  // Keep a stable ref to the latest data for use in callbacks
-  const dataRef = useRef(data);
-  dataRef.current = data;
-
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
+  const opts = useRef(options);
+  opts.current = options;
 
   useEffect(() => {
+    let cancelled = false;
+    let fetchId = 0;
+    let buffer: Change[] | null = [];
+    const key = () => opts.current.key ?? "id";
+
     setLoading(true);
     setError(null);
 
-    // 1. Fetch initial data via user's callback
-    optionsRef.current
-      .initialFetch()
-      .then((rows) => {
-        setData(rows);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err : new Error(String(err)));
-        setLoading(false);
-      });
+    const receive = (change: Change) => {
+      if (buffer) buffer.push(change);
+      else setData((prev) => applyChange(prev, change, key()));
+    };
 
-    // 2. Subscribe to CDC changes for this table
+    const load = () => {
+      const id = ++fetchId;
+      buffer = [];
+      opts.current
+        .initialFetch()
+        .then((rows) => {
+          if (cancelled || id !== fetchId) return;
+          const pending = buffer ?? [];
+          buffer = null;
+          setData(pending.reduce((acc, change) => applyChange(acc, change, key()), rows));
+          setLoading(false);
+        })
+        .catch((err) => {
+          if (cancelled || id !== fetchId) return;
+          buffer = null;
+          setError(err instanceof Error ? err : new Error(String(err)));
+          setLoading(false);
+        });
+    };
+
     const callbacks: SubscriptionCallbacks = {
-      onInsert(row) {
-        setData((prev) => [...prev, row as T]);
-      },
-      onUpdate(oldKey, newRow) {
-        setData((prev) =>
-          prev.map((r) => (matchesKey(r, oldKey) ? (newRow as T) : r))
-        );
-      },
-      onDelete(oldKey) {
-        setData((prev) => prev.filter((r) => !matchesKey(r, oldKey)));
-      },
-      onTruncate() {
-        setData([]);
-      },
+      onSubscribed: load,
+      onInsert: (row) => receive({ op: "insert", row }),
+      onUpdate: (oldKey, row) => receive({ op: "update", oldKey, row }),
+      onDelete: (oldKey) => receive({ op: "delete", oldKey }),
+      onTruncate: () => receive({ op: "truncate" }),
       onError(err) {
         setError(err);
         setLoading(false);
@@ -79,26 +90,37 @@ export function useTable<T = Record<string, unknown>>(
     };
 
     const unsub = client.subscribe(table, callbacks);
-    return unsub;
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [table, client]);
 
   return { data, loading, error };
 }
 
-/**
- * Check if a row matches the old_key from a CDC event.
- * Compares all non-null fields in oldKey against the row.
- */
-function matchesKey(
-  row: unknown,
-  oldKey: Record<string, unknown> | null
-): boolean {
-  if (!oldKey || typeof row !== "object" || row === null) return false;
-  const record = row as Record<string, unknown>;
-
-  for (const [key, value] of Object.entries(oldKey)) {
-    if (value === null || value === undefined) continue;
-    if (record[key] !== value) return false;
+function applyChange<T>(rows: T[], change: Change, key: string): T[] {
+  switch (change.op) {
+    case "insert":
+    case "update": {
+      const id = keyOf(change.op === "update" ? change.oldKey ?? change.row : change.row, key);
+      const index = id === undefined ? -1 : rows.findIndex((r) => keyOf(r, key) === id);
+      if (index === -1) return [...rows, change.row as T];
+      const next = rows.slice();
+      next[index] = change.row as T;
+      return next;
+    }
+    case "delete": {
+      const id = keyOf(change.oldKey, key);
+      return id === undefined ? rows : rows.filter((r) => keyOf(r, key) !== id);
+    }
+    case "truncate":
+      return [];
   }
-  return true;
+}
+
+function keyOf(row: unknown, key: string): string | undefined {
+  if (typeof row !== "object" || row === null) return undefined;
+  const value = (row as Record<string, unknown>)[key];
+  return value === null || value === undefined ? undefined : String(value);
 }

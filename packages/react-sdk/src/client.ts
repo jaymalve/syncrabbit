@@ -107,6 +107,7 @@ export class SyncRabbitClient {
       if (active) {
         active.listeners.add(callbacks);
         this.refCounts.set(fingerprint, (this.refCounts.get(fingerprint) ?? 0) + 1);
+        callbacks.onSubscribed?.();
         return () => this.unsubscribeListener(fingerprint, existingSubId, callbacks);
       }
     }
@@ -204,6 +205,7 @@ export class SyncRabbitClient {
             listeners,
           });
           this.tableToSubId.set(fingerprint, msg.subscription_id);
+          pending.callbacks.onSubscribed?.();
         }
         break;
       }
